@@ -19,18 +19,6 @@ Course project for Systems Integration (Integração de Sistemas), BSc in Inform
    - **RPC server** (Python XML-RPC) runs reports directly on the XML database; the **proc API** (Flask) and **frontend-proc** (React) show them.
    - **frontend-ent** (React and MUI) lists and edits the entities.
 
-## Who built what
-
-The lecturers provided the starter kit: the Docker setup, the two databases, skeletons of the services and the frontends, and examples in Go and Elixir.
-
-**Vítor Mina:**
-- the XML structure and the importer, including province coordinates
-- the watcher and the migrator in Go, and the RabbitMQ messaging between them
-- the entities API: the Prisma schema and the CRUD for countries, provinces, tasters, wineries and wines
-- the gis-updater, the GIS and GraphQL APIs, and frontend-gis and frontend-ent
-
-**Hugo Vieira:** the RPC server and its reports, the proc API and frontend-proc.
-
 ## Run it
 
 You need Docker.
