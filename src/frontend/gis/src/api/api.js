@@ -1,6 +1,6 @@
 import axios from "axios";
 
-export default (URL = "http://localhost:20002") => {
+const api = (URL = "http://localhost:20002") => {
   const options = {
     headers: {
       "Content-Type": "application/json",
@@ -31,3 +31,5 @@ export default (URL = "http://localhost:20002") => {
     DELETE,
   };
 };
+
+export default api;

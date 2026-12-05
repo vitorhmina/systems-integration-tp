@@ -1,50 +1,50 @@
-import {Avatar, List, ListItem, ListItemIcon, ListItemText} from "@mui/material";
-import LocationCityIcon from '@mui/icons-material/LocationCity';
-import PictureInPictureAltIcon from '@mui/icons-material/PictureInPictureAlt';
-import ContactsIcon from '@mui/icons-material/Contacts';
+import { List, ListItem, ListItemIcon, ListItemText } from "@mui/material";
+import PublicIcon from '@mui/icons-material/Public';
+import LiquorIcon from '@mui/icons-material/Liquor';
+import StarIcon from '@mui/icons-material/Star';
+import PlaceIcon from '@mui/icons-material/Place';
 import React from "react";
-import {Marker, Popup} from 'react-leaflet';
-import {icon as leafletIcon, point} from "leaflet";
+import { Marker, Popup } from 'react-leaflet';
+import { icon as leafletIcon } from "leaflet";
+import markerIcon from "leaflet/dist/images/marker-icon.png";
+import markerIcon2x from "leaflet/dist/images/marker-icon-2x.png";
+import markerShadow from "leaflet/dist/images/marker-shadow.png";
 
-const LIST_PROPERTIES = [
-    {"key": "province", label: "Province", Icon: LocationCityIcon},
-    {"key": "salary", label: "Salary", Icon: ContactsIcon},
-    {"key": "overall", label: "Overall", Icon: PictureInPictureAltIcon}
-];
+// Leaflet's default icon paths break when bundled, so the images are imported explicitly
+const MARKER_ICON = leafletIcon({
+    iconUrl: markerIcon,
+    iconRetinaUrl: markerIcon2x,
+    shadowUrl: markerShadow,
+    iconSize: [25, 41],
+    iconAnchor: [12, 41],
+    popupAnchor: [1, -34],
+    shadowSize: [41, 41],
+});
 
-export function ObjectMarker({geoJSON}) {
-    const properties = geoJSON?.properties;
-    const {id, imgUrl, name} = properties;
-    const coordinates = geoJSON?.geometry?.coordinates;
+export function ObjectMarker({ province }) {
+    const { name, country, latitude, longitude, wines, average_points } = province;
+
+    const rows = [
+        { label: "Country", value: country, Icon: PublicIcon },
+        { label: "Wines reviewed", value: wines, Icon: LiquorIcon },
+        { label: "Average points", value: average_points ?? "–", Icon: StarIcon },
+        { label: "Coordinates", value: `${latitude.toFixed(4)}, ${longitude.toFixed(4)}`, Icon: PlaceIcon },
+    ];
 
     return (
-        <Marker
-            position={coordinates}
-            icon={leafletIcon({
-                iconUrl: imgUrl,
-                iconRetinaUrl: imgUrl,
-                iconSize: point(50, 50),
-            })}
-        >
+        // Leaflet takes [latitude, longitude]
+        <Marker position={[latitude, longitude]} icon={MARKER_ICON}>
             <Popup>
                 <List dense={true}>
                     <ListItem>
-                        <ListItemIcon>
-                            <Avatar alt={name} src={imgUrl}/>
-                        </ListItemIcon>
-                        <ListItemText primary={name}/>
+                        <ListItemText primary={name} primaryTypographyProps={{ fontWeight: "bold" }} />
                     </ListItem>
-                    {LIST_PROPERTIES.map((property) => (
-                        <ListItem key={property.key}>
+                    {rows.map(({ label, value, Icon }) => (
+                        <ListItem key={label}>
                             <ListItemIcon>
-                                <property.Icon style={{color: "black"}}/>
+                                <Icon style={{ color: "black" }} />
                             </ListItemIcon>
-                            <ListItemText
-                                primary={<span>
-                                    {name} - {coordinates[0]}, {coordinates[1]}<br/>
-                                    <label style={{fontSize: "xx-small"}}>({property.label} - Coordinates)</label>
-                                </span>}
-                            />
+                            <ListItemText primary={value} secondary={label} />
                         </ListItem>
                     ))}
                 </List>

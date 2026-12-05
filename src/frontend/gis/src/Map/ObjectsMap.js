@@ -5,12 +5,13 @@ import ObjectMarkersGroup from "./ObjectMarkersGroup";
 function ObjectsMap() {
     return (
         <MapContainer style={{width: "100%", height: "100vh"}}
-                      center={[41.69462, -8.84679]}
-                      zoom={17}
-                      scrollWheelZoom={false}
+                      center={[30, 0]}
+                      zoom={2}
+                      scrollWheelZoom={true}
         >
             <TileLayer
                 url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
+                attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
             />
             <ObjectMarkersGroup/>
         </MapContainer>
