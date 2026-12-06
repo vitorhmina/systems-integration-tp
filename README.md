@@ -16,7 +16,7 @@ The entities app, listing the imported wines:
 
 ## How the data flows
 
-1. **importer** (Python) watches the `csv` volume. When a CSV appears, it converts it to XML in parts (countries, provinces, wineries, tasters and wines) and saves the documents in the **XML database** (PostgreSQL).
+1. **importer** (Python) watches the `csv` volume. When a CSV appears, it converts it into one XML document (countries, provinces, wineries, tasters and wines) and saves it in the **XML database** (PostgreSQL).
 2. **watcher** (Go) checks the XML database for documents that haven't been migrated. It reads each one, publishes one RabbitMQ message per entity to `import_queue`, and marks the document as migrated.
 3. **migrator** (Go) consumes `import_queue` and creates each entity (country, province, taster, winery or wine) through the **entities API**.
 4. **entities API** (NestJS with Prisma) stores the entities in the **relational database** (PostgreSQL with PostGIS) and offers CRUD for all of them.

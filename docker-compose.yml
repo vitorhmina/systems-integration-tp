@@ -40,7 +40,6 @@ services:
       - ./docker/volumes/csv:/csv
     environment:
       USE_DEV_MODE: ${USE_DEV_MODE}
-      NUM_XML_PARTS: ${NUM_XML_PARTS}
     depends_on:
       db-xml:
         condition: service_healthy
