@@ -10,6 +10,11 @@ services:
       - xml-data:/var/lib/postgresql/shared-data/
     ports:
       - "${EXP_PORT_PG_XML}:5432"
+    healthcheck:
+      test: [ "CMD-SHELL", "pg_isready -h localhost -U is -d is" ]
+      interval: 5s
+      timeout: 5s
+      retries: 20
 
   # Database to store Relational data
   db-rel:
@@ -19,6 +24,11 @@ services:
       - rel-data:/var/lib/postgresql/shared-data/
     ports:
       - "${EXP_PORT_PG_REL}:5432"
+    healthcheck:
+      test: [ "CMD-SHELL", "pg_isready -h localhost -U is -d is" ]
+      interval: 5s
+      timeout: 5s
+      retries: 20
 
   # Container that automatically converts CSV to XML and then imports the XML to db-xml
   importer:
@@ -32,7 +42,8 @@ services:
       USE_DEV_MODE: ${USE_DEV_MODE}
       NUM_XML_PARTS: ${NUM_XML_PARTS}
     depends_on:
-      - db-xml
+      db-xml:
+        condition: service_healthy
 
   # Container that automatically migrates data from db-xml to db-rel
   migrator:
@@ -45,8 +56,10 @@ services:
       USE_DEV_MODE: ${USE_DEV_MODE}
       POLLING_FREQ: ${POLLING_FREQ}
     depends_on:
-      - db-xml
-      - db-rel
+      broker:
+        condition: service_healthy
+      api-entities:
+        condition: service_started
 
   # Container that listens for unmigrated files
   watcher:
@@ -59,10 +72,12 @@ services:
       USE_DEV_MODE: ${USE_DEV_MODE}
       POLLING_FREQ: ${POLLING_FREQ}
     depends_on:
-      - db-xml
-      - db-rel
+      db-xml:
+        condition: service_healthy
+      broker:
+        condition: service_healthy
 
-  # Container that automatically migrates data from db-xml to db-rel
+  # Container that looks up the coordinates of provinces that don't have any yet
   gis-updater:
     container_name: gis-updater
     build: docker/images/python
@@ -74,8 +89,8 @@ services:
       POLLING_FREQ: ${POLLING_FREQ}
       ENTITIES_PER_ITERATION: ${ENTITIES_PER_ITERATION}
     depends_on:
-      - api-gis
-      - api-entities
+      db-rel:
+        condition: service_healthy
 
   # Container that runs the RPC server
   rpc-server:
@@ -88,7 +103,8 @@ services:
       USE_DEV_MODE: ${USE_DEV_MODE}
       RPC_SERVER_PORT: ${RPC_SERVER_PORT}
     depends_on:
-      - db-xml
+      db-xml:
+        condition: service_healthy
 
   # Container that runs the web interface for displaying entities
   frontend-ent:
@@ -96,6 +112,8 @@ services:
     build: docker/images/web
     volumes:
       - ./src/frontend/ent:/usr/src/app
+      # node_modules stays inside the container: installing into a Windows bind mount is slow and breaks
+      - /usr/src/app/node_modules
       - ./docker/volumes/xml:/xml
     ports:
       - "${EXT_PORT_FRONTEND_ENT}:${EXT_PORT_FRONTEND_ENT}"
@@ -112,6 +130,8 @@ services:
     build: docker/images/web
     volumes:
       - ./src/frontend/gis:/usr/src/app
+      # node_modules stays inside the container: installing into a Windows bind mount is slow and breaks
+      - /usr/src/app/node_modules
       - ./docker/volumes/xml:/xml
     ports:
       - "${EXT_PORT_FRONTEND_GIS}:${EXT_PORT_FRONTEND_GIS}"
@@ -128,6 +148,8 @@ services:
     build: docker/images/web
     volumes:
       - ./src/frontend/proc:/usr/src/app
+      # node_modules stays inside the container: installing into a Windows bind mount is slow and breaks
+      - /usr/src/app/node_modules
       - ./docker/volumes/xml:/xml
     ports:
       - "${EXT_PORT_FRONTEND_PROC}:${EXT_PORT_FRONTEND_PROC}"
@@ -146,6 +168,8 @@ services:
     build: docker/images/javascript
     volumes:
       - ./src/api/entities:/usr/src/app
+      # node_modules stays inside the container: installing into a Windows bind mount is slow and breaks
+      - /usr/src/app/node_modules
       - ./docker/volumes/xml:/xml
     ports:
       - "${EXT_PORT_API_ENTITIES}:${API_PORT}"
@@ -153,6 +177,9 @@ services:
       USE_DEV_MODE: ${USE_DEV_MODE}
       PORT: ${API_PORT}
       DATABASE_URL: postgresql://is:is@db-rel:5432/is?schema=public
+    depends_on:
+      db-rel:
+        condition: service_healthy
 
   # Container that runs the API for gis
   api-gis:
@@ -165,6 +192,9 @@ services:
       - "${EXT_PORT_API_GIS}:${API_PORT}"
     environment:
       API_PORT: ${API_PORT}
+    depends_on:
+      db-rel:
+        condition: service_healthy
 
   # Container that runs the API for procedures
   api-proc:
@@ -189,6 +219,9 @@ services:
       - "${EXT_PORT_API_GRAPHQL}:${API_PORT}"
     environment:
       API_PORT: ${API_PORT}
+    depends_on:
+      db-rel:
+        condition: service_healthy
 
   # Container that runs a golang exmaple
   golang-example:
@@ -222,9 +255,9 @@ services:
       - "15672:15672" # management interface port
     healthcheck:
       test: [ "CMD", "rabbitmq-diagnostics", "ping", "-q" ]
-      interval: 30s
+      interval: 5s
       timeout: 10s
-      retries: 5
+      retries: 20
 
 volumes:
   xml-data:
