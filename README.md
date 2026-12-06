@@ -4,7 +4,7 @@ A system that takes a CSV of 130,000 wine reviews ([Kaggle's Wine Reviews datase
 
 Course project for Systems Integration (Integração de Sistemas), BSc in Informatics Engineering, IPVC/ESTG, 2023/2024.
 
-![Architecture: the importer turns the CSV into XML in one database, the watcher and migrator move it through RabbitMQ into a relational database with PostGIS, and three web apps read it through REST, GraphQL and XML-RPC APIs](docs/architecture.svg)
+![Architecture: the importer turns the CSV into XML in one database, the watcher and migrator move it through RabbitMQ into a relational database with PostGIS, and three web apps read it through REST, GraphQL and XML-RPC APIs](docs/architecture.drawio.svg)
 
 The map, with each province placed from its looked-up coordinates:
 
