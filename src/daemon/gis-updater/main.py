@@ -1,111 +1,105 @@
+"""
+Fills in the coordinates of provinces.
+
+Every POLLING_FREQ seconds it takes up to ENTITIES_PER_ITERATION provinces that have no
+coordinates yet, looks each one up with OpenStreetMap's Nominatim, and saves the result as
+a PostGIS point. Reading the work from the database, instead of from a message sent when the
+province is imported, means it can't miss a province that the migrator hasn't created yet.
+"""
+import json
+import os
 import sys
 import time
-import pika
-import json
 import urllib.parse
 import urllib.request
+
 import psycopg2
 
 POLLING_FREQ = int(sys.argv[1]) if len(sys.argv) >= 2 else 60
 ENTITIES_PER_ITERATION = int(sys.argv[2]) if len(sys.argv) >= 3 else 10
 
-RabbitMQURL = "amqp://is:is@rabbitMQ:5672/is"
-CoordsQueue = "coords_queue"
-DB_URL = "postgresql://is:is@db-rel:543/is"
+DB_PARAMS = {
+    "dbname": "is",
+    "user": "is",
+    "password": "is",
+    "host": "db-rel",
+    "port": 5432,
+}
 
-def callback(ch, method, properties, body):
-    # This function will be called when a message is received from the queue
-    try:
-        # Assuming the message is a string
-        message_str = body.decode()
+# Nominatim's usage policy: an identifying User-Agent and at most one request per second
+NOMINATIM_URL = "https://nominatim.openstreetmap.org/search"
+USER_AGENT = os.environ.get("NOMINATIM_USER_AGENT", "WineReviewsDemo/1.0")
+_last_request = 0.0
 
-        # Extract the province name from the message
-        if "Get coordinates for Province:" in message_str:
-            province_name = message_str.split("Get coordinates for Province:")[1].strip()
+# Provinces Nominatim couldn't find, so they aren't looked up again on every pass
+not_found = set()
 
-             # Fetch coordinates for the province
-            latitude, longitude = fetch_coordinates(province_name)
-            print(f"Received message for province: {province_name}, Coordinates: {latitude}, {longitude}")
 
-            store_coordinates(province_name, latitude, longitude)
+def fetch_coordinates(province, country):
+    """Returns (latitude, longitude), or None if Nominatim doesn't know the place."""
+    global _last_request
+    params = {"q": f"{province}, {country}", "format": "json", "limit": 1}
+    request = urllib.request.Request(
+        f"{NOMINATIM_URL}?{urllib.parse.urlencode(params)}",
+        headers={"User-Agent": USER_AGENT},
+    )
 
-        else:
-            province_name = "Unknown Province"
-        
-        # TODO: Add your logic to process the extracted province_name
-        print(f"Received message for province: {province_name}")
-
-    except Exception as e:
-        print(f"Error processing message: {e}")
-
-def fetch_coordinates(province_name):
-    endpoint = "https://nominatim.openstreetmap.org/search"
-    params = {
-        "q": province_name,
-        "format": "json",
-        "limit": 1,
-    }
-    url = f"{endpoint}?{urllib.parse.urlencode(params)}"
-
-    with urllib.request.urlopen(url) as response:
+    time.sleep(max(0.0, 1.0 - (time.monotonic() - _last_request)))
+    _last_request = time.monotonic()
+    with urllib.request.urlopen(request, timeout=10) as response:
         data = json.load(response)
-        if data:
-            location = data[0]
-            latitude = float(location.get("lat"))
-            longitude = float(location.get("lon"))
-            return latitude, longitude
+    if data:
+        return float(data[0]["lat"]), float(data[0]["lon"])
     return None
 
-def store_coordinates(province_name, latitude, longitude):
-    db_params = {
-        "dbname": "is",
-        "user": "is",
-        "password": "is",
-        "host": "db-rel",
-        "port": 5432,
-    }
 
-    connection = psycopg2.connect(**db_params)
-    cursor = connection.cursor()
+def provinces_without_coordinates(cursor):
+    cursor.execute(
+        """
+        SELECT p.id, p.name, c.name
+        FROM province p
+        JOIN country c ON c.id = p.id_country
+        WHERE p.coords IS NULL AND NOT (p.id = ANY(%s::uuid[]))
+        LIMIT %s
+        """,
+        (list(not_found), ENTITIES_PER_ITERATION),
+    )
+    return cursor.fetchall()
 
-    try:
-        # Check if the province already exists
-        cursor.execute(f"SELECT * FROM province WHERE name = %s", (province_name,))
-        result = cursor.fetchone()
 
-        if result:
-            # Update existing province
+def update_once():
+    with psycopg2.connect(**DB_PARAMS) as connection, connection.cursor() as cursor:
+        provinces = provinces_without_coordinates(cursor)
+        for province_id, province, country in provinces:
+            try:
+                coordinates = fetch_coordinates(province, country)
+            except Exception as e:
+                print(f"Could not look up {province}, {country}: {e}")
+                continue
+
+            if coordinates is None:
+                print(f"No coordinates found for {province}, {country}")
+                not_found.add(province_id)
+                continue
+
+            latitude, longitude = coordinates
             cursor.execute(
-                f"UPDATE province SET coords = ST_GeomFromText('POINT({longitude} {latitude})', 4326) "
-                f"WHERE name = %s",
-                (province_name,)
+                "UPDATE province SET coords = ST_SetSRID(ST_MakePoint(%s, %s), 4326) WHERE id = %s",
+                (longitude, latitude, province_id),
             )
-        else:
-            print(f"Province {province_name} not found.")
-
-        connection.commit()
-
-    finally:
-        cursor.close()
-        connection.close()
-
+            connection.commit()
+            print(f"{province}, {country}: {latitude}, {longitude}")
+        return len(provinces)
 
 
 if __name__ == "__main__":
-
-    # Establish a connection to RabbitMQ
-    connection = pika.BlockingConnection(pika.URLParameters(RabbitMQURL))
-    channel = connection.channel()
-
-    # Declare the queue
-    channel.queue_declare(queue=CoordsQueue)
-    channel.basic_consume(queue=CoordsQueue, on_message_callback=callback, auto_ack=True)
-
-
-    print(f"Waiting for messages from {CoordsQueue}...")
-
+    print(f"Looking for provinces without coordinates every {POLLING_FREQ} s")
     while True:
-
-        channel.start_consuming()
-
-        time.sleep(POLLING_FREQ)
+        try:
+            updated = update_once()
+        except psycopg2.Error as e:
+            print(f"Database error: {e}")
+            updated = 0
+        # Keep going straight away while there's a backlog
+        if updated < ENTITIES_PER_ITERATION:
+            time.sleep(POLLING_FREQ)
