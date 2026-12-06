@@ -1,5 +1,3 @@
-import csv
-import xml.dom.minidom as md
 import xml.etree.ElementTree as ET
 
 from utils.reader import CSVReader
@@ -9,94 +7,81 @@ from entities.wine import Wine
 from entities.winery import Winery
 from entities.taster import Taster
 
+
 class CSVtoXMLConverter:
 
     def __init__(self, path):
         self._reader = CSVReader(path)
 
     def to_xml(self):
-        # read countries
-        countries = self._reader.read_entities(
-            attr="country",
-            builder=lambda row: Country(row["country"])
-        )
+        countries = {}
+        provinces = {}
+        tasters = {}
+        wineries = {}
+        wines = {}
+        skipped = 0
 
-        # read provinces
-        provinces = self._reader.read_entities(
-            attr="province",
-            builder=lambda row: Province(
-                name=row["province"],
-                country=countries[row["country"]],
-            )
-        )
+        # One pass over the CSV. Each entity is created the first time it appears, so every
+        # reference points at the same object, and so the same id, throughout the document.
+        for row in self._reader.loop():
+            if not row["country"] or not row["province"]:
+                # A review with no country or province can't be placed on the map or in a report
+                skipped += 1
+                continue
 
-         # read tasters
-        tasters = self._reader.read_entities(
-            attr="taster_name",
-            builder=lambda row: Taster(row["taster_name"], row["taster_twitter_handle"])
-        )
+            country = countries.get(row["country"])
+            if country is None:
+                country = countries[row["country"]] = Country(row["country"])
 
-         # read wineries
-        wineries = self._reader.read_entities(
-            attr="winery",
-            builder=lambda row: Winery(row["winery"], provinces[row["province"]])
-        )
+            province_key = (row["country"], row["province"])
+            province = provinces.get(province_key)
+            if province is None:
+                province = provinces[province_key] = Province(name=row["province"], country=country)
+                country.add_province(province)
 
-        def after_creating_province(province, row):
-            # add the province to the appropriate country
-            countries[row["country"]].add_province(province)
+            taster = tasters.get(row["taster_name"])
+            if taster is None:
+                taster = tasters[row["taster_name"]] = Taster(row["taster_name"], row["taster_twitter_handle"])
 
-        def after_creating_wine(wine, row):
-            # add the wine to the appropriate province
-            provinces[row["province"]].add_wine(wine)
+            winery = wineries.get(row["winery"])
+            if winery is None:
+                winery = wineries[row["winery"]] = Winery(row["winery"], province)
 
-        provinces = self._reader.read_entities(
-            attr="province",
-            builder=lambda row: Province(
-                name=row["province"],
-                country=countries[row["country"]],
-            ),
-            after_create=after_creating_province
-        )
+            if row["designation"] not in wines:
+                wine = wines[row["designation"]] = Wine(
+                    name=row["designation"],
+                    points=row["points"],
+                    price=row["price"],
+                    variety=row["variety"],
+                    province=province,
+                    taster=taster,
+                    winery=winery,
+                )
+                province.add_wine(wine)
 
-        wines = self._reader.read_entities(
-            attr="designation",
-            builder=lambda row: Wine(
-                name=row["designation"],
-                points=row["points"],
-                price=row["price"],
-                variety=row["variety"],
-                province=provinces[row["province"]],
-                taster=tasters[row["taster_name"]],
-                winery=wineries[row["winery"]]
-            ),
-            after_create=after_creating_wine
-        )
-
+        if skipped:
+            print(f"Skipped {skipped} reviews with no country or province")
+        print(f"Read {len(countries)} countries, {len(provinces)} provinces, {len(tasters)} tasters, "
+              f"{len(wineries)} wineries and {len(wines)} wines")
 
         # generate the final xml
         root_el = ET.Element("WineReviews")
 
-        countries_el = ET.Element("Countries")
+        countries_el = ET.SubElement(root_el, "Countries")
         for country in countries.values():
             countries_el.append(country.to_xml())
 
-        wineries_el = ET.Element("Wineries")
+        wineries_el = ET.SubElement(root_el, "Wineries")
         for winery in wineries.values():
             wineries_el.append(winery.to_xml())
 
-        tasters_el = ET.Element("Tasters")
+        tasters_el = ET.SubElement(root_el, "Tasters")
         for taster in tasters.values():
             tasters_el.append(taster.to_xml())
-
-        root_el.append(countries_el)
-        root_el.append(wineries_el)
-        root_el.append(tasters_el)
 
         return root_el
 
     def to_xml_str(self):
-        xml_str = ET.tostring(self.to_xml(), encoding='utf8', method='xml').decode()
-        dom = md.parseString(xml_str)
-        return dom.toprettyxml()
-
+        root = self.to_xml()
+        ET.indent(root)
+        return ET.tostring(root, encoding="unicode")
