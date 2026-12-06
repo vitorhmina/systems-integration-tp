@@ -19,8 +19,8 @@ def generate_unique_file_name(directory):
 
 def convert_csv_to_xml(in_path, out_path):
     converter = CSVtoXMLConverter(in_path)
-    file = open(out_path, "w")
-    file.write(converter.to_xml_str())
+    with open(out_path, "w", encoding="utf-8") as file:
+        file.write(converter.to_xml_str())
 
 class CSVHandler(FileSystemEventHandler):
     def __init__(self, input_path, output_path):
@@ -57,7 +57,7 @@ class CSVHandler(FileSystemEventHandler):
         execute_query(query, params)
 
         # Read the XML content from the generated file
-        with open(xml_path, 'r') as xml_file:
+        with open(xml_path, 'r', encoding='utf-8') as xml_file:
             xml_content = xml_file.read()
 
         # Store the XML document into the imported_documents table
