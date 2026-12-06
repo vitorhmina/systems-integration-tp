@@ -1,3 +1,5 @@
+# Importer: watches the csv folder, converts each new CSV into one XML document and stores it
+# in the XML database, where the watcher picks it up.
 import asyncio
 import time
 import uuid
@@ -27,14 +29,15 @@ class CSVHandler(FileSystemEventHandler):
         self._output_path = output_path
         self._input_path = input_path
 
-        # Generate file creation events for existing files
+        # watchdog only reports files created after it starts, so the CSVs that are already in
+        # the folder (like the bundled dataset) are sent through the same handler by hand
         for file in [os.path.join(dp, f) for dp, dn, filenames in os.walk(input_path) for f in filenames]:
             event = FileCreatedEvent(os.path.join(CSV_INPUT_PATH, file))
             event.event_type = "created"
             self.dispatch(event)
 
     async def convert_csv(self, csv_path):
-        # Check if the CSV file has already been converted
+        # converted_documents remembers which CSVs were done, so a restart doesn't import them again
         converted_files = await self.get_converted_files()
         csv_filename = os.path.basename(csv_path)
         if csv_filename in converted_files:
@@ -43,34 +46,26 @@ class CSVHandler(FileSystemEventHandler):
 
         print(f"new file to convert: '{csv_path}'")
 
-
-        # Generate a unique file name for the XML file
         xml_path = generate_unique_file_name(self._output_path)
-
-        # Conversion from CSV to XML
         convert_csv_to_xml(csv_path, xml_path)
         print(f"new xml file generated: '{xml_path}'")
 
-        # Update the converted_documents table
         query = "INSERT INTO converted_documents (src, file_size, dst) VALUES (%s, %s, %s)"
         params = (os.path.basename(csv_path), os.path.getsize(csv_path), os.path.basename(xml_path))
         execute_query(query, params)
 
-        # Read the XML content from the generated file
+        # The XML goes into the database as well as the xml folder, because the watcher and the
+        # RPC server read it from there
         with open(xml_path, 'r', encoding='utf-8') as xml_file:
             xml_content = xml_file.read()
 
-        # Store the XML document into the imported_documents table
         query = "INSERT INTO imported_documents (file_name, xml) VALUES (%s, %s)"
         params = (os.path.basename(xml_path), xml_content)
         execute_query(query, params)
 
     async def get_converted_files(self):
-        # Fetch the list of converted files from the database
         query = "SELECT src FROM converted_documents"
         result = execute_query(query)
-        
-        # Extract the 'src' values from the result
         converted_files = [row[0] for row in result]
 
         return converted_files
@@ -85,7 +80,6 @@ if __name__ == "__main__":
     CSV_INPUT_PATH = "/csv"
     XML_OUTPUT_PATH = "/xml"
 
-    # create the file observer
     observer = Observer()
     observer.schedule(
         CSVHandler(CSV_INPUT_PATH, XML_OUTPUT_PATH),
@@ -93,6 +87,7 @@ if __name__ == "__main__":
         recursive=True)
     observer.start()
 
+    # The observer runs in its own thread, so the main thread just has to stay alive
     try:
         while True:
             time.sleep(1)

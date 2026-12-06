@@ -1,3 +1,4 @@
+# Reports API: a small REST API in front of the XML-RPC server, for the reports frontend.
 import sys
 import xmlrpc.client
 from flask import Flask,jsonify,request
@@ -8,13 +9,14 @@ PORT = int(sys.argv[1]) if len(sys.argv) >= 2 else 9000
 app = Flask(__name__)
 CORS(app)
 
+# ServerProxy only connects when a method is called, so creating it at start-up is fine even
+# if the RPC server isn't up yet
 server = xmlrpc.client.ServerProxy('http://rpc-server:9000')
 
 # http://localhost:20004/api/wine
 @app.route('/api/wine')
 def get_wines_country():
     try:
-        # Extracting country from the query parameters in the URL
         country = request.args.get("country")
 
         if not country:

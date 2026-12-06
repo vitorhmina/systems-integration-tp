@@ -1,3 +1,4 @@
+# GraphQL API over the relational database, built with magql. GraphiQL is at /graphiql.
 import os
 import sys
 
@@ -52,6 +53,7 @@ Winery = magql.Object("Winery", fields=row_fields(
 
 schema = magql.Schema(types=[Wine, Winery])
 
+# Every wine query starts from this and adds its own WHERE
 WINES = """
     SELECT w.id, w.name, w.points, w.price::float AS price, w.variety,
            p.name AS province, c.name AS country

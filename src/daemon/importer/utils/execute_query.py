@@ -2,6 +2,8 @@ import os
 
 import psycopg2
 
+# Opens a new connection for each query. The importer only runs a few queries per CSV, so a
+# connection pool wouldn't be worth it.
 def execute_query(query, params=None):
     connection = None
     cursor = None
@@ -12,7 +14,7 @@ def execute_query(query, params=None):
                                       host="db-xml", port="5432", database=os.environ["POSTGRES_DB"])
         cursor = connection.cursor()
 
-        # In case the query has params, execute bind the values to the query
+        # psycopg2 fills in the %s placeholders, so values are never pasted into the SQL
         cursor.execute(query, params) if params else cursor.execute(query)
 
         connection.commit()
@@ -21,6 +23,7 @@ def execute_query(query, params=None):
         if cursor.description is not None:
             result = cursor.fetchall()
 
+    # Only logged, so one failed query doesn't stop the importer from watching the folder
     except (Exception, psycopg2.Error) as error:
         print("Error executing the query:", error)
 

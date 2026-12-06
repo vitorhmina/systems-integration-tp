@@ -1,3 +1,5 @@
+// Migrator: takes the messages the watcher sends and creates each entity through the
+// entities API.
 package main
 
 import (

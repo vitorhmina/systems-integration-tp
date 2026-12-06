@@ -1,3 +1,5 @@
+# XML-RPC server with the reports. It reads the XML documents straight from the XML database,
+# and the reports API (src/api/proc) is its only client.
 import signal, sys
 
 from xmlrpc.server import SimpleXMLRPCServer
@@ -19,11 +21,11 @@ if __name__ == "__main__":
             print("received signal")
             server.server_close()
 
-            # perform clean up, etc. here...
             print("exiting, gracefully")
             sys.exit(0)
 
-        # signals
+        # docker compose stop sends SIGTERM. Closing the socket here lets the container stop
+        # straight away instead of being killed after the timeout.
         signal.signal(signal.SIGTERM, signal_handler)
         signal.signal(signal.SIGHUP, signal_handler)
         signal.signal(signal.SIGINT, signal_handler)
@@ -35,6 +37,5 @@ if __name__ == "__main__":
             server.register_function(report)
             print(f"Registered {report.__name__}")
 
-        # start the server
         print(f"Starting the RPC Server in port {PORT}...")
         server.serve_forever()

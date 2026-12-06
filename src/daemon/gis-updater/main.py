@@ -3,8 +3,10 @@ Fills in the coordinates of provinces.
 
 Every POLLING_FREQ seconds it takes up to ENTITIES_PER_ITERATION provinces that have no
 coordinates yet, finds their coordinates, and saves them as a PostGIS point. Coordinates come
-from coordinates.csv when the province is in it, and from OpenStreetMap's Nominatim otherwise. Reading the work from the database, instead of from a message sent when the
-province is imported, means it can't miss a province that the migrator hasn't created yet.
+from coordinates.csv when the province is in it, and from OpenStreetMap's Nominatim otherwise.
+
+Reading the work from the database, instead of from a message sent when the province is
+imported, means it can't miss a province that the migrator hasn't created yet.
 """
 import csv
 import json

@@ -17,7 +17,7 @@ function WinesByCountry() {
     const [loadingWineData, setLoadingWineData] = useState(false);
 
     useEffect(() => {
-        // Fetch countries from the specified endpoint
+        // The dropdown's countries come from the same reports API
         fetch("http://localhost:20004/api/country")
             .then((response) => response.json())
             .then((data) => {
@@ -34,7 +34,6 @@ function WinesByCountry() {
         setProcData(null);
 
         if (selectedCountry) {
-            // Fetch wine data based on the selected country
             setLoadingWineData(true);
             fetch(`http://localhost:20004/api/wine?country=${selectedCountry}`)
                 .then((response) => response.json())

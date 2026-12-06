@@ -268,28 +268,6 @@ services:
       db-rel:
         condition: service_healthy
 
-  # Container that runs a golang exmaple
-  golang-example:
-    container_name: golang-example
-    build:
-      context: docker/images/golang
-      target: base
-    volumes:
-      - ./src/examples/golang:/usr/src/app
-      - ./docker/volumes/xml:/xml
-    environment:
-      USE_DEV_MODE: ${USE_DEV_MODE}
-
-  # Container that runs a elixir example
-  elixir-example:
-    container_name: elixir-example
-    build: docker/images/elixir
-    volumes:
-      - ./src/examples/elixir:/usr/src/app
-      - ./docker/volumes/xml:/xml
-    environment:
-      USE_DEV_MODE: ${USE_DEV_MODE}
-
   broker:
     container_name: rabbitmq
     # A fixed hostname keeps RabbitMQ's data folder the same when the container is recreated

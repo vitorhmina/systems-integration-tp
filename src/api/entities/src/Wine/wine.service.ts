@@ -38,6 +38,8 @@ export class WineService {
       throw new NotFoundException(`Winery with name ${winery_name} not found`);
     }
 
+    // The importer names each wine by its title, which is unique, so a resent message finds
+    // the wine it already created
     return this.prisma.wine.upsert({
       where: { name },
       update: {},

@@ -1,5 +1,6 @@
 import axios from "axios";
 
+// Small axios wrapper for the GIS API. The map only uses GET.
 const api = (URL = "http://localhost:20002") => {
   const options = {
     headers: {

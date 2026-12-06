@@ -4,6 +4,7 @@ import Wines from "../Tables/Wines";
 import Wineries from "../Tables/Wineries";
 import Tasters from "../Tables/Tasters";
 
+// One tab per table. Menu.js and Content.js both read this list.
 const Sections = [
 
     {

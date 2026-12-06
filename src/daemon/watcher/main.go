@@ -1,3 +1,5 @@
+// Watcher: checks the XML database for documents that haven't been migrated yet and sends
+// one RabbitMQ message per entity, for the migrator to create through the entities API.
 package main
 
 import (
@@ -140,7 +142,6 @@ func checkUnmigratedFiles(db *sql.DB, ch *amqp.Channel) {
 
 		fmt.Printf("Migrating %s\n", fileName)
 
-		// Parse the XML data
 		var wineReviews WineReviews
 		err = xml.Unmarshal([]byte(xmlData), &wineReviews)
 		if err != nil {
@@ -161,7 +162,7 @@ func checkUnmigratedFiles(db *sql.DB, ch *amqp.Channel) {
 	}
 }
 
-// Function to mark a file as migrated
+// markFileAsMigrated stops the document from being sent again on the next check
 func markFileAsMigrated(db *sql.DB, fileName string) {
 	_, err := db.Exec("UPDATE public.imported_documents SET migrated = TRUE WHERE file_name = $1", fileName)
 	if err != nil {
@@ -171,6 +172,9 @@ func markFileAsMigrated(db *sql.DB, fileName string) {
 	}
 }
 
+// processWineReviews sends the entities in the order the migrator needs them: tasters and
+// wineries first, then each country followed by its provinces and their wines, because a wine
+// refers to all of them.
 func processWineReviews(wineReviews WineReviews, p *publisher) error {
 	tasterNames := make(map[int]string, len(wineReviews.Tasters))
 	for _, taster := range wineReviews.Tasters {

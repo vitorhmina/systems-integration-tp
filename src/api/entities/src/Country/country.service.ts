@@ -7,6 +7,9 @@ export class CountryService {
   private prisma = new PrismaClient();
 
   async create(data: { name: string }): Promise<any> {
+    // An upsert that never updates: if the country exists it's just returned, so the migrator
+    // can send the same message twice without an error or a duplicate. The other creates work
+    // the same way.
     return this.prisma.country.upsert({
       where: { name: data.name },
       update: {},

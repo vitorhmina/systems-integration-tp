@@ -1,6 +1,6 @@
 # Wine reviews data pipeline
 
-A system that takes a CSV of 130,000 wine reviews ([Kaggle's Wine Reviews dataset](https://www.kaggle.com/datasets/zynicide/wine-reviews)) and turns it into XML, then relational data with map coordinates. The data can then be queried through REST, GraphQL and XML-RPC APIs, and viewed in three web apps, one of them a map. It's built from about 15 Docker containers that talk through PostgreSQL, RabbitMQ and HTTP.
+A system that takes a CSV of 130,000 wine reviews ([Kaggle's Wine Reviews dataset](https://www.kaggle.com/datasets/zynicide/wine-reviews)) and turns it into XML, then relational data with map coordinates. The data can then be queried through REST, GraphQL and XML-RPC APIs, and viewed in three web apps, one of them a map. It's built from 15 Docker containers that talk through PostgreSQL, RabbitMQ and HTTP.
 
 Course project for Systems Integration (Integração de Sistemas), BSc in Informatics Engineering, IPVC/ESTG, 2023/2024.
 

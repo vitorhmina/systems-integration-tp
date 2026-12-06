@@ -69,7 +69,8 @@ class CSVtoXMLConverter:
         print(f"Read {len(countries)} countries, {len(provinces)} provinces, {len(tasters)} tasters, "
               f"{len(wineries)} wineries and {len(wines)} wines")
 
-        # generate the final xml
+        # Countries hold their provinces and wines. Wineries and tasters are listed once at the
+        # top level instead, and the wines refer to them by id.
         root_el = ET.Element("WineReviews")
 
         countries_el = ET.SubElement(root_el, "Countries")

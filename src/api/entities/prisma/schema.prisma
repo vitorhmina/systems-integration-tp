@@ -1,6 +1,6 @@
-// schema.prisma
+// The relational database's tables as Prisma sees them. They have to match
+// docker/images/db/rel/initial_schema.sql, which is what actually creates them.
 
-// Generate Prisma client
 generator client {
   provider = "prisma-client-js"
 }

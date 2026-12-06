@@ -17,6 +17,7 @@ export class ProvinceService {
       throw new NotFoundException(`Country with name ${country_name} not found`);
     }
 
+    // Province names repeat across countries, so a province is unique by name and country
     return this.prisma.province.upsert({
       where: { name_id_country: { name, id_country: country.id } },
       update: {},

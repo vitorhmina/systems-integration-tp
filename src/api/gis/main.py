@@ -1,3 +1,4 @@
+# GIS API: the provinces that have coordinates, for the map.
 import os
 import sys
 import psycopg2
@@ -19,6 +20,7 @@ DB_PARAMS = {
     "port": "5432",
 }
 
+# A new connection per request is fine here: the map makes one request when it loads
 def fetch_all(query, params=None):
     connection = psycopg2.connect(**DB_PARAMS)
     try:

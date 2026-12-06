@@ -2,6 +2,8 @@ import xml.etree.ElementTree as ET
 
 from entities.province import Province
 
+# Each entity class counts its instances, so every element gets an id that's unique in the
+# document. Other elements point to it with attributes like country_ref.
 class Country:
 
     def __init__(self, name):

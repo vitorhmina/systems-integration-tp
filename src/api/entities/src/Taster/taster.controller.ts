@@ -1,7 +1,7 @@
 import { Controller, Get, Post, Body, Param, Put, Delete, Query } from '@nestjs/common';
 import { TasterService } from './taster.service';
 
-@Controller('taster') // Corrected controller name to match the service
+@Controller('taster')
 export class TasterController {
   constructor(private readonly tasterService: TasterService) {}
 
