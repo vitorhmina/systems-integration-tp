@@ -39,17 +39,22 @@ class CSVtoXMLConverter:
                 province = provinces[province_key] = Province(name=row["province"], country=country)
                 country.add_province(province)
 
-            taster = tasters.get(row["taster_name"])
-            if taster is None:
-                taster = tasters[row["taster_name"]] = Taster(row["taster_name"], row["taster_twitter_handle"])
+            # About a fifth of the reviews have no taster
+            taster = None
+            if row["taster_name"]:
+                taster = tasters.get(row["taster_name"])
+                if taster is None:
+                    taster = tasters[row["taster_name"]] = Taster(row["taster_name"], row["taster_twitter_handle"])
 
             winery = wineries.get(row["winery"])
             if winery is None:
                 winery = wineries[row["winery"]] = Winery(row["winery"], province)
 
-            if row["designation"] not in wines:
-                wine = wines[row["designation"]] = Wine(
-                    name=row["designation"],
+            # The title (winery, vintage, designation and region) identifies a wine. The
+            # designation alone is often empty or shared ("Reserve"), so it can't be the key.
+            if row["title"] not in wines:
+                wine = wines[row["title"]] = Wine(
+                    name=row["title"],
                     points=row["points"],
                     price=row["price"],
                     variety=row["variety"],

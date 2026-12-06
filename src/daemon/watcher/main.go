@@ -2,9 +2,11 @@ package main
 
 import (
 	"database/sql"
+	"encoding/json"
 	"encoding/xml"
 	"fmt"
 	"log"
+	"net/url"
 	"os"
 	"strconv"
 	"time"
@@ -13,7 +15,11 @@ import (
 	"github.com/streadway/amqp"
 )
 
-const queueName = "import_queue"
+const (
+	queueName = "import_queue"
+	// Messages the migrator gives up on are moved here, to be looked at later
+	failedQueueName = "import_queue.failed"
+)
 
 // How often to print progress while publishing a document
 const progressEvery = 5000
@@ -57,25 +63,62 @@ type WineReviews struct {
 	Wineries  []Winery  `xml:"Wineries>Winery"`
 }
 
+// Message bodies, in the shape the entities API expects. The entity type goes in the
+// AMQP message's type property.
+type countryMessage struct {
+	Name string `json:"name"`
+}
+
+type provinceMessage struct {
+	Name        string `json:"name"`
+	CountryName string `json:"country_name"`
+}
+
+type tasterMessage struct {
+	Name          string  `json:"name"`
+	TwitterHandle *string `json:"twitter_handle"`
+}
+
+type wineryMessage struct {
+	Name string `json:"name"`
+}
+
+type wineMessage struct {
+	Name         string   `json:"name"`
+	Points       int      `json:"points"`
+	Price        *float64 `json:"price"`
+	Variety      string   `json:"variety"`
+	ProvinceName string   `json:"province_name"`
+	CountryName  string   `json:"country_name"`
+	TasterName   *string  `json:"taster_name"`
+	WineryName   string   `json:"winery_name"`
+}
+
 // publisher sends import messages on one channel and counts them
 type publisher struct {
 	ch   *amqp.Channel
 	sent int
 }
 
-func (p *publisher) publish(entityName string, message string) error {
-	err := p.ch.Publish(
+func (p *publisher) publish(entityName string, message any) error {
+	body, err := json.Marshal(message)
+	if err != nil {
+		return fmt.Errorf("encoding %s: %w", entityName, err)
+	}
+	err = p.ch.Publish(
 		"",        // Exchange
 		queueName, // Routing key
 		false,     // Mandatory
 		false,     // Immediate
 		amqp.Publishing{
-			ContentType: "text/plain",
-			Body:        []byte(fmt.Sprintf("Import %s: %s", entityName, message)),
+			ContentType:  "application/json",
+			DeliveryMode: amqp.Persistent, // kept on disk, so a broker restart doesn't lose it
+			Type:         entityName,
+			Body:         body,
 		},
 	)
 	if err != nil {
-		return fmt.Errorf("publishing %s %q: %w", entityName, message, err)
+		return fmt.Errorf("publishing %s %s: %w", entityName, body, err)
 	}
 	p.sent++
 	if p.sent%progressEvery == 0 {
@@ -132,7 +175,7 @@ func processWineReviews(wineReviews WineReviews, p *publisher) error {
 	tasterNames := make(map[int]string, len(wineReviews.Tasters))
 	for _, taster := range wineReviews.Tasters {
 		tasterNames[taster.ID] = taster.Name
-		if err := p.publish("Taster", fmt.Sprintf("%s, %s", taster.Name, taster.Twitter_handle)); err != nil {
+		if err := p.publish("Taster", tasterMessage{Name: taster.Name, TwitterHandle: optional(taster.Twitter_handle)}); err != nil {
 			return err
 		}
 	}
@@ -140,33 +183,63 @@ func processWineReviews(wineReviews WineReviews, p *publisher) error {
 	wineryNames := make(map[int]string, len(wineReviews.Wineries))
 	for _, winery := range wineReviews.Wineries {
 		wineryNames[winery.ID] = winery.Name
-		if err := p.publish("Winery", winery.Name); err != nil {
+		if err := p.publish("Winery", wineryMessage{Name: winery.Name}); err != nil {
 			return err
 		}
 	}
 
 	for _, country := range wineReviews.Countries {
-		if err := p.publish("Country", country.Name); err != nil {
+		if err := p.publish("Country", countryMessage{Name: country.Name}); err != nil {
 			return err
 		}
 
 		for _, province := range country.Provinces {
-			if err := p.publish("Province", fmt.Sprintf("%s, %s ", province.Name, country.Name)); err != nil {
+			if err := p.publish("Province", provinceMessage{Name: province.Name, CountryName: country.Name}); err != nil {
 				return err
 			}
 
 			for _, wine := range province.Wines {
-				wineMessage := fmt.Sprintf("%s, %d, %s, %s, %s, %s, %s",
-					wine.Name, wine.Points, wine.Price, wine.Variety, province.Name,
-					nameOr(tasterNames, wine.TasterRef, "Unknown Taster"),
-					nameOr(wineryNames, wine.WineryRef, "Unknown Winery"))
-				if err := p.publish("Wine", wineMessage); err != nil {
+				price, err := parsePrice(wine.Price)
+				if err != nil {
+					return fmt.Errorf("wine %q: %w", wine.Name, err)
+				}
+				message := wineMessage{
+					Name:         wine.Name,
+					Points:       wine.Points,
+					Price:        price,
+					Variety:      wine.Variety,
+					ProvinceName: province.Name,
+					CountryName:  country.Name,
+					TasterName:   optional(tasterNames[wine.TasterRef]),
+					WineryName:   nameOr(wineryNames, wine.WineryRef, "Unknown Winery"),
+				}
+				if err := p.publish("Wine", message); err != nil {
 					return err
 				}
 			}
 		}
 	}
 	return nil
+}
+
+// optional returns nil for an empty string, so it's sent as JSON null
+func optional(value string) *string {
+	if value == "" {
+		return nil
+	}
+	return &value
+}
+
+// parsePrice returns nil when the review has no price
+func parsePrice(value string) (*float64, error) {
+	if value == "" {
+		return nil, nil
+	}
+	price, err := strconv.ParseFloat(value, 64)
+	if err != nil {
+		return nil, fmt.Errorf("invalid price %q", value)
+	}
+	return &price, nil
 }
 
 // nameOr returns the name with the given id, or fallback if there's none
@@ -177,10 +250,32 @@ func nameOr(names map[int]string, id int, fallback string) string {
 	return fallback
 }
 
+// declareQueues declares the import queue and the queue its rejected messages go to. Both are
+// durable, so they survive a broker restart. The migrator declares them the same way.
+func declareQueues(ch *amqp.Channel) error {
+	if _, err := ch.QueueDeclare(failedQueueName, true, false, false, false, nil); err != nil {
+		return err
+	}
+	_, err := ch.QueueDeclare(queueName, true, false, false, false, amqp.Table{
+		"x-dead-letter-exchange":    "",
+		"x-dead-letter-routing-key": failedQueueName,
+	})
+	return err
+}
+
 func CheckError(err error) {
 	if err != nil {
 		log.Fatal(err)
 	}
+}
+
+// mustGetenv returns the environment variable, or stops the watcher if it isn't set
+func mustGetenv(name string) string {
+	value := os.Getenv(name)
+	if value == "" {
+		log.Fatalf("%s is not set", name)
+	}
+	return value
 }
 
 func pollingInterval() time.Duration {
@@ -192,8 +287,14 @@ func pollingInterval() time.Duration {
 
 func main() {
 	fmt.Println("Connecting to db.... ")
-	connStr := "host=db-xml user=is password=is dbname=is sslmode=disable"
-	db, err := sql.Open("postgres", connStr)
+	dbURL := url.URL{
+		Scheme:   "postgres",
+		User:     url.UserPassword(mustGetenv("POSTGRES_USER"), mustGetenv("POSTGRES_PASSWORD")),
+		Host:     "db-xml:5432",
+		Path:     mustGetenv("POSTGRES_DB"),
+		RawQuery: "sslmode=disable",
+	}
+	db, err := sql.Open("postgres", dbURL.String())
 	CheckError(err)
 	defer db.Close()
 
@@ -204,7 +305,13 @@ func main() {
 	fmt.Println("\nSuccessfully connected to the database!")
 
 	// One AMQP connection and channel for everything the watcher sends
-	conn, err := amqp.Dial("amqp://is:is@rabbitMQ:5672/is")
+	brokerURL := url.URL{
+		Scheme: "amqp",
+		User:   url.UserPassword(mustGetenv("RABBITMQ_DEFAULT_USER"), mustGetenv("RABBITMQ_DEFAULT_PASS")),
+		Host:   "rabbitMQ:5672",
+		Path:   mustGetenv("RABBITMQ_DEFAULT_VHOST"),
+	}
+	conn, err := amqp.Dial(brokerURL.String())
 	CheckError(err)
 	defer conn.Close()
 
@@ -212,15 +319,7 @@ func main() {
 	CheckError(err)
 	defer ch.Close()
 
-	_, err = ch.QueueDeclare(
-		queueName,
-		false, // Durable
-		false, // Delete when unused
-		false, // Exclusive
-		false, // No-wait
-		nil,   // Arguments
-	)
-	CheckError(err)
+	CheckError(declareQueues(ch))
 
 	interval := pollingInterval()
 	for {

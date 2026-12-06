@@ -1,27 +1,33 @@
 import { Injectable, ConflictException, NotFoundException   } from '@nestjs/common';
 import { PrismaClient } from '@prisma/client';
+import { Page, pageQuery } from '../pagination';
 
 @Injectable()
 export class WineService {
   private prisma = new PrismaClient();
 
-  async create(data: { name: string, points: number, price: string, variety: string, province_name: string, taster_name: string, winery_name: string}): Promise<any> {
-    const { name, points, price, variety, province_name, taster_name, winery_name } = data;
+  async create(data: { name: string, points: number, price?: number | string | null, variety: string, province_name: string, country_name: string, taster_name?: string | null, winery_name: string }): Promise<any> {
+    const { name, points, price, variety, province_name, country_name, taster_name, winery_name } = data;
 
+    // Province names are only unique within a country
     const province = await this.prisma.province.findFirst({
-      where: { name: province_name },
+      where: { name: province_name, country: { name: country_name } },
     });
 
     if (!province) {
-      throw new NotFoundException(`Province with name ${province_name} not found`);
+      throw new NotFoundException(`Province ${province_name} in ${country_name} not found`);
     }
 
-    const taster = await this.prisma.taster.findFirst({
-      where: { name: taster_name },
-    });
+    // Some reviews have no taster
+    let taster = null;
+    if (taster_name) {
+      taster = await this.prisma.taster.findFirst({
+        where: { name: taster_name },
+      });
 
-    if (!taster) {
-      throw new NotFoundException(`Taster with name ${taster_name} not found`);
+      if (!taster) {
+        throw new NotFoundException(`Taster with name ${taster_name} not found`);
+      }
     }
 
     const winery = await this.prisma.winery.findFirst({
@@ -32,14 +38,17 @@ export class WineService {
       throw new NotFoundException(`Winery with name ${winery_name} not found`);
     }
 
-    return this.prisma.wine.create({
-      data: {
+    return this.prisma.wine.upsert({
+      where: { name },
+      update: {},
+      create: {
         name,
         points,
-        price: parseFloat(price),
+        // Some reviews have no price
+        price: price == null || price === '' ? null : Number(price),
         variety,
         province: { connect: { id: province.id } },
-        taster: { connect: { id: taster.id } },
+        ...(taster && { taster: { connect: { id: taster.id } } }),
         winery: { connect: { id: winery.id } },
       },
     });
@@ -58,8 +67,14 @@ export class WineService {
     return wine;
   }
 
-  async findAll(): Promise<any[]> {
-    return this.prisma.wine.findMany();
+  async findAll(page?: string, size?: string): Promise<Page<any>> {
+    const q = pageQuery(page, size);
+    const [items, total] = await this.prisma.$transaction([
+      // Sorted, so every page is the same each time it's asked for
+      this.prisma.wine.findMany({ skip: q.skip, take: q.take, orderBy: [{ name: 'asc' }, { id: 'asc' }] }),
+      this.prisma.wine.count(),
+    ]);
+    return { items, total, page: q.page, size: q.size };
   }
   
   async update(id: string, data: { name?: string, points?: number, price?: string, variety?: string }): Promise<any> {

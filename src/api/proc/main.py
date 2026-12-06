@@ -54,10 +54,12 @@ def get_wines_amount_points():
             return jsonify({"error": "points parameter is missing or empty"}), 400
 
         if operator not in operator_mapping:
-            return jsonify({"error": "Invalid operator"}), 400
+            return jsonify({"error": f"Invalid operator, use one of: {', '.join(operator_mapping)}"}), 400
+        if not points.isdigit():
+            return jsonify({"error": "points must be a whole number"}), 400
 
         actual_operator = operator_mapping[operator]
-        wines = server.list_wines_amount_points(actual_operator, points)
+        wines = server.list_wines_amount_points(actual_operator, int(points))
 
         if wines is not None:
             response_data = {"wines": wines}
@@ -106,7 +108,7 @@ def get_avg_points_province():
             
         avg_points = server.list_avg_points_wines_province(province)
         
-        if avg_points is not 0:
+        if avg_points is not None:
             response_data = {"avg_points": avg_points}
             return jsonify(response_data)
         else:
@@ -130,4 +132,4 @@ def get_countries():
         return jsonify({"error": error_message}), 500
 
 if __name__ == '__main__':
-    app.run(host="0.0.0.0", port=PORT, debug=True)
+    app.run(host="0.0.0.0", port=PORT)

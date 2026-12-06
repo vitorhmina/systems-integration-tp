@@ -1,3 +1,5 @@
+import os
+
 import psycopg2
 
 def execute_query(query, params=None):
@@ -6,7 +8,8 @@ def execute_query(query, params=None):
     result = []
 
     try:
-        connection = psycopg2.connect(user="is", password="is", host="db-xml", port="5432", database="is")
+        connection = psycopg2.connect(user=os.environ["POSTGRES_USER"], password=os.environ["POSTGRES_PASSWORD"],
+                                      host="db-xml", port="5432", database=os.environ["POSTGRES_DB"])
         cursor = connection.cursor()
 
         # In case the query has params, execute bind the values to the query

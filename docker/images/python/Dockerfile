@@ -10,7 +10,6 @@ RUN apk add postgresql-dev gcc python3-dev musl-dev
 
 # install nodemon
 RUN apk add --update nodejs npm
-RUN npm update npm -g
 RUN npm install nodemon -g
 
 # install build dependencies

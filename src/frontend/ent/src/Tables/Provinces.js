@@ -20,11 +20,12 @@ function Provinces() {
     const [loading, setLoading] = useState(true);
 
     useEffect(() => {
-        fetch(`http://localhost:20001/Province`)
+        // The API sends one page at a time, with the total for the page count
+        fetch(`http://localhost:20001/Province?page=${page}&size=${PAGE_SIZE}`)
             .then((response) => response.json())
             .then((data) => {
-                setProvinces(data);
-                setMaxDataSize(data.length);
+                setProvinces(data.items);
+                setMaxDataSize(data.total);
                 setLoading(false);
             })
             .catch((error) => {
@@ -35,9 +36,7 @@ function Provinces() {
 
     const renderProvinces = () => {
         if (provinces) {
-            const startIndex = (page - 1) * PAGE_SIZE;
-            const endIndex = startIndex + PAGE_SIZE;
-            const displayedProvinces = provinces.slice(startIndex, endIndex);
+            const displayedProvinces = provinces;
 
             return displayedProvinces.map((province) => (
                 <TableRow

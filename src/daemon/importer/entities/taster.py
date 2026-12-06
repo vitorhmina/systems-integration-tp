@@ -13,7 +13,9 @@ class Taster:
         el = ET.Element("Taster")
         el.set("id", str(self._id))
         el.set("name", self._name)
-        el.set("twitter_handle", self._twitter_handle)
+        # Some tasters have no Twitter handle; the attribute is left out for them
+        if self._twitter_handle:
+            el.set("twitter_handle", self._twitter_handle)
         return el
 
     def get_id(self):

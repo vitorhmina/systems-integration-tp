@@ -20,11 +20,12 @@ function Countries() {
     const [loading, setLoading] = useState(true);
 
     useEffect(() => {
-        fetch(`http://localhost:20001/Country`)
+        // The API sends one page at a time, with the total for the page count
+        fetch(`http://localhost:20001/Country?page=${page}&size=${PAGE_SIZE}`)
             .then((response) => response.json())
             .then((data) => {
-                setCountries(data);
-                setMaxDataSize(data.length);
+                setCountries(data.items);
+                setMaxDataSize(data.total);
                 setLoading(false);
             })
             .catch((error) => {
@@ -35,9 +36,7 @@ function Countries() {
 
     const renderCountries = () => {
         if (countries) {
-            const startIndex = (page - 1) * PAGE_SIZE;
-            const endIndex = startIndex + PAGE_SIZE;
-            const displayedCountries = countries.slice(startIndex, endIndex);
+            const displayedCountries = countries;
 
             return displayedCountries.map((country) => (
                 <TableRow

@@ -1,4 +1,4 @@
-import { Controller, Get, Post, Body, Param, Put, Delete } from '@nestjs/common';
+import { Controller, Get, Post, Body, Param, Put, Delete, Query } from '@nestjs/common';
 import { WineService } from './wine.service';
 
 @Controller('wine')
@@ -7,7 +7,7 @@ export class WineController {
 
 
     @Post()
-    async create(@Body() data: { name: string, points: number, price: string, variety: string, province_name: string, taster_name: string, winery_name: string }) {
+    async create(@Body() data: { name: string, points: number, price?: number | string | null, variety: string, province_name: string, country_name: string, taster_name?: string | null, winery_name: string }) {
       return this.wineService.create(data);
     }
   
@@ -17,8 +17,8 @@ export class WineController {
     }
 
     @Get()
-    async findAll() {
-      return this.wineService.findAll();
+    async findAll(@Query('page') page?: string, @Query('size') size?: string) {
+      return this.wineService.findAll(page, size);
     }
 
     @Put(':id')

@@ -12,7 +12,7 @@ datasource db {
 
 model Country {
   id          String    @id @default(uuid()) @map("id")
-  name String
+  name        String    @unique
 
   provinces Province[]
   @@map("country") 
@@ -25,19 +25,20 @@ model Province {
   id_country String
 
   wines Wine[]
+  @@unique([name, id_country])
   @@map("province")
 }
 
 model Wine {
   id         String   @id @default(uuid()) @map("id")
-  name       String
+  name       String   @unique
   points     Int
-  price      Float
+  price      Float?
   variety    String
   province   Province @relation(fields: [id_province], references: [id])
   id_province String
-  taster     Taster @relation(fields: [id_taster], references: [id])
-  id_taster  String
+  taster     Taster? @relation(fields: [id_taster], references: [id])
+  id_taster  String?
   winery     Winery @relation(fields: [id_winery], references: [id])
   id_winery  String
 
@@ -46,8 +47,8 @@ model Wine {
 
 model Taster {
   id          String    @id @default(uuid()) @map("id")
-  name        String
-  twitter_handle  String
+  name        String    @unique
+  twitter_handle  String?
 
   wines Wine[]
   @@map("taster") 
@@ -55,7 +56,7 @@ model Taster {
 
 model Winery {
   id          String    @id @default(uuid()) @map("id")
-  name        String
+  name        String    @unique
 
   wines Wine[]
   @@map("winery") 

@@ -1,4 +1,13 @@
+# Credentials come from .env (see .env.example)
+x-postgres-env: &postgres-env
+  POSTGRES_USER: ${POSTGRES_USER:?set POSTGRES_USER in .env}
+  POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+  POSTGRES_DB: ${POSTGRES_DB:?set POSTGRES_DB in .env}
 
+x-rabbitmq-env: &rabbitmq-env
+  RABBITMQ_DEFAULT_USER: ${RABBITMQ_DEFAULT_USER:?set RABBITMQ_DEFAULT_USER in .env}
+  RABBITMQ_DEFAULT_PASS: ${RABBITMQ_DEFAULT_PASS:?set RABBITMQ_DEFAULT_PASS in .env}
+  RABBITMQ_DEFAULT_VHOST: ${RABBITMQ_DEFAULT_VHOST:?set RABBITMQ_DEFAULT_VHOST in .env}
 
 services:
 
@@ -7,11 +16,12 @@ services:
     container_name: db-xml
     build: docker/images/db/xml
     volumes:
-      - xml-data:/var/lib/postgresql/shared-data/
+      - xml-data:/var/lib/postgresql/data
+    environment: *postgres-env
     ports:
       - "${EXP_PORT_PG_XML}:5432"
     healthcheck:
-      test: [ "CMD-SHELL", "pg_isready -h localhost -U is -d is" ]
+      test: [ "CMD-SHELL", "pg_isready -h localhost -U $$POSTGRES_USER -d $$POSTGRES_DB" ]
       interval: 5s
       timeout: 5s
       retries: 20
@@ -21,11 +31,12 @@ services:
     container_name: db-rel
     build: docker/images/db/rel
     volumes:
-      - rel-data:/var/lib/postgresql/shared-data/
+      - rel-data:/var/lib/postgresql/data
+    environment: *postgres-env
     ports:
       - "${EXP_PORT_PG_REL}:5432"
     healthcheck:
-      test: [ "CMD-SHELL", "pg_isready -h localhost -U is -d is" ]
+      test: [ "CMD-SHELL", "pg_isready -h localhost -U $$POSTGRES_USER -d $$POSTGRES_DB" ]
       interval: 5s
       timeout: 5s
       retries: 20
@@ -40,6 +51,7 @@ services:
       - ./docker/volumes/csv:/csv
     environment:
       USE_DEV_MODE: ${USE_DEV_MODE}
+      <<: *postgres-env
     depends_on:
       db-xml:
         condition: service_healthy
@@ -47,29 +59,36 @@ services:
   # Container that automatically migrates data from db-xml to db-rel
   migrator:
     container_name: migrator
-    build: docker/images/golang
+    build:
+      context: ./src/daemon/migrator
+      dockerfile: ../../../docker/images/golang/Dockerfile
+      target: service
     volumes:
       - ./src/daemon/migrator:/usr/src/app
       - ./docker/volumes/xml:/xml
     environment:
       USE_DEV_MODE: ${USE_DEV_MODE}
-      POLLING_FREQ: ${POLLING_FREQ}
+      <<: *rabbitmq-env
     depends_on:
       broker:
         condition: service_healthy
       api-entities:
-        condition: service_started
+        condition: service_healthy
 
   # Container that listens for unmigrated files
   watcher:
     container_name: watcher
-    build: docker/images/golang
+    build:
+      context: ./src/daemon/watcher
+      dockerfile: ../../../docker/images/golang/Dockerfile
+      target: service
     volumes:
       - ./src/daemon/watcher:/usr/src/app
       - ./docker/volumes/xml:/xml
     environment:
       USE_DEV_MODE: ${USE_DEV_MODE}
       POLLING_FREQ: ${POLLING_FREQ}
+      <<: [*postgres-env, *rabbitmq-env]
     depends_on:
       db-xml:
         condition: service_healthy
@@ -87,6 +106,7 @@ services:
       USE_DEV_MODE: ${USE_DEV_MODE}
       POLLING_FREQ: ${POLLING_FREQ}
       ENTITIES_PER_ITERATION: ${ENTITIES_PER_ITERATION}
+      <<: *postgres-env
     depends_on:
       db-rel:
         condition: service_healthy
@@ -101,6 +121,7 @@ services:
     environment:
       USE_DEV_MODE: ${USE_DEV_MODE}
       RPC_SERVER_PORT: ${RPC_SERVER_PORT}
+      <<: *postgres-env
     depends_on:
       db-xml:
         condition: service_healthy
@@ -108,7 +129,11 @@ services:
   # Container that runs the web interface for displaying entities
   frontend-ent:
     container_name: frontend-ent
-    build: docker/images/web
+    build:
+      context: ./src/frontend/ent
+      dockerfile: ../../../docker/images/web/Dockerfile
+      additional_contexts:
+        image: ./docker/images/web
     volumes:
       - ./src/frontend/ent:/usr/src/app
       # node_modules stays inside the container: installing into a Windows bind mount is slow and breaks
@@ -126,7 +151,11 @@ services:
   # Container that runs the web interface for displaying the map
   frontend-gis:
     container_name: frontend-gis
-    build: docker/images/web
+    build:
+      context: ./src/frontend/gis
+      dockerfile: ../../../docker/images/web/Dockerfile
+      additional_contexts:
+        image: ./docker/images/web
     volumes:
       - ./src/frontend/gis:/usr/src/app
       # node_modules stays inside the container: installing into a Windows bind mount is slow and breaks
@@ -141,10 +170,14 @@ services:
     depends_on:
       - api-gis
 
-  # Container that runs the web interface for displaying the map
+  # Container that runs the web interface for the reports
   frontend-proc:
     container_name: frontend-proc
-    build: docker/images/web
+    build:
+      context: ./src/frontend/proc
+      dockerfile: ../../../docker/images/web/Dockerfile
+      additional_contexts:
+        image: ./docker/images/web
     volumes:
       - ./src/frontend/proc:/usr/src/app
       # node_modules stays inside the container: installing into a Windows bind mount is slow and breaks
@@ -164,7 +197,9 @@ services:
   # Container that runs the API for entities
   api-entities:
     container_name: api-entities
-    build: docker/images/javascript
+    build:
+      context: ./src/api/entities
+      dockerfile: ../../../docker/images/javascript/Dockerfile
     volumes:
       - ./src/api/entities:/usr/src/app
       # node_modules stays inside the container: installing into a Windows bind mount is slow and breaks
@@ -175,7 +210,14 @@ services:
     environment:
       USE_DEV_MODE: ${USE_DEV_MODE}
       PORT: ${API_PORT}
-      DATABASE_URL: postgresql://is:is@db-rel:5432/is?schema=public
+      DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db-rel:5432/${POSTGRES_DB}?schema=public
+    healthcheck:
+      test: [ "CMD-SHELL", "wget -q -O /dev/null http://localhost:$$PORT/" ]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 15m
+      start_interval: 5s
     depends_on:
       db-rel:
         condition: service_healthy
@@ -191,6 +233,7 @@ services:
       - "${EXT_PORT_API_GIS}:${API_PORT}"
     environment:
       API_PORT: ${API_PORT}
+      <<: *postgres-env
     depends_on:
       db-rel:
         condition: service_healthy
@@ -206,6 +249,8 @@ services:
       - "${EXT_PORT_API_PROC}:${API_PORT}"
     environment:
       API_PORT: ${API_PORT}
+    depends_on:
+      - rpc-server
 
   # Container that runs the API for graphql
   api-graphql:
@@ -218,6 +263,7 @@ services:
       - "${EXT_PORT_API_GRAPHQL}:${API_PORT}"
     environment:
       API_PORT: ${API_PORT}
+      <<: *postgres-env
     depends_on:
       db-rel:
         condition: service_healthy
@@ -225,7 +271,9 @@ services:
   # Container that runs a golang exmaple
   golang-example:
     container_name: golang-example
-    build: docker/images/golang
+    build:
+      context: docker/images/golang
+      target: base
     volumes:
       - ./src/examples/golang:/usr/src/app
       - ./docker/volumes/xml:/xml
@@ -244,16 +292,18 @@ services:
 
   broker:
     container_name: rabbitmq
+    # A fixed hostname keeps RabbitMQ's data folder the same when the container is recreated
+    hostname: rabbitmq
     image: "rabbitmq:3.12.9-management-alpine"
-    environment:
-      RABBITMQ_DEFAULT_USER: "$RABBITMQ_DEFAULT_USER"
-      RABBITMQ_DEFAULT_PASS: "$RABBITMQ_DEFAULT_PASS"
-      RABBITMQ_DEFAULT_VHOST: "$RABBITMQ_DEFAULT_VHOST"
+    volumes:
+      - broker-data:/var/lib/rabbitmq
+    environment: *rabbitmq-env
     ports:
       - "5672:5672"   # AMQP protocol port
       - "15672:15672" # management interface port
     healthcheck:
-      test: [ "CMD", "rabbitmq-diagnostics", "ping", "-q" ]
+      # The server creates the Erlang cookie; running the check before that would create it as root
+      test: [ "CMD-SHELL", "test -f /var/lib/rabbitmq/.erlang.cookie && rabbitmq-diagnostics -q check_port_connectivity" ]
       interval: 5s
       timeout: 10s
       retries: 20
@@ -261,3 +311,4 @@ services:
 volumes:
   xml-data:
   rel-data:
+  broker-data:

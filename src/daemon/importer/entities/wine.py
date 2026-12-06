@@ -18,10 +18,13 @@ class Wine:
         el.set("id", str(self._id))
         el.set("name", self._name)
         el.set("points", self._points)
-        el.set("price", self._price)
+        # Price and taster are missing from some reviews; the attributes are left out for them
+        if self._price:
+            el.set("price", self._price)
         el.set("variety", self._variety)
         el.set("province_ref", str(self._province.get_id()))
-        el.set("taster_ref", str(self._taster.get_id()))
+        if self._taster is not None:
+            el.set("taster_ref", str(self._taster.get_id()))
         el.set("winery_ref", str(self._winery.get_id()))
 
         return el

@@ -1,4 +1,4 @@
-import { Controller, Get, Post, Body, Param, Put, Delete } from '@nestjs/common';
+import { Controller, Get, Post, Body, Param, Put, Delete, Query } from '@nestjs/common';
 import { WineryService } from './winery.service';
 
 @Controller('winery')
@@ -17,8 +17,8 @@ export class WineryController {
     }
 
     @Get()
-    async findAll() {
-      return this.wineryService.findAll();
+    async findAll(@Query('page') page?: string, @Query('size') size?: string) {
+      return this.wineryService.findAll(page, size);
     }
 
     @Put(':id')

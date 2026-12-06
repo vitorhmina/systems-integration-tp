@@ -1,5 +1,6 @@
 import { Injectable, ConflictException, NotFoundException   } from '@nestjs/common';
 import { PrismaClient } from '@prisma/client';
+import { Page, pageQuery } from '../pagination';
 
 @Injectable()
 export class ProvinceService {
@@ -16,14 +17,13 @@ export class ProvinceService {
       throw new NotFoundException(`Country with name ${country_name} not found`);
     }
 
-    return this.prisma.province.create({
-      data: {
-        name: data.name,
-        country: { connect: { id: country.id } },
-      },
+    return this.prisma.province.upsert({
+      where: { name_id_country: { name, id_country: country.id } },
+      update: {},
+      create: { name, country: { connect: { id: country.id } } },
     });
   }
-  
+
 
   async getById(id: string): Promise<any | null> {
     const province = await this.prisma.province.findUnique({
@@ -37,8 +37,14 @@ export class ProvinceService {
     return province;
   }
 
-  async findAll(): Promise<any[]> {
-    return this.prisma.province.findMany();
+  async findAll(page?: string, size?: string): Promise<Page<any>> {
+    const q = pageQuery(page, size);
+    const [items, total] = await this.prisma.$transaction([
+      // Sorted, so every page is the same each time it's asked for
+      this.prisma.province.findMany({ skip: q.skip, take: q.take, orderBy: [{ name: 'asc' }, { id: 'asc' }] }),
+      this.prisma.province.count(),
+    ]);
+    return { items, total, page: q.page, size: q.size };
   }
 
   async update(id: string, data: { name: string, country_name: string }): Promise<any> {

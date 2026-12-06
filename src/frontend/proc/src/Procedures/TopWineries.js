@@ -35,7 +35,7 @@ function TopWineries() {
 
     return (
         <>
-            <h1>Top Wineries (Ordered by Name)</h1>
+            <h1>Wineries (Ordered by Name)</h1>
 
             <Container
                 maxWidth="100%"

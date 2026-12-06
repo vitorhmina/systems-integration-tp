@@ -20,11 +20,12 @@ function Wineries() {
     const [loading, setLoading] = useState(true);
 
     useEffect(() => {
-        fetch(`http://localhost:20001/Winery`)
+        // The API sends one page at a time, with the total for the page count
+        fetch(`http://localhost:20001/Winery?page=${page}&size=${PAGE_SIZE}`)
             .then((response) => response.json())
             .then((data) => {
-                setWineries(data);
-                setMaxDataSize(data.length);
+                setWineries(data.items);
+                setMaxDataSize(data.total);
                 setLoading(false);
             })
             .catch((error) => {
@@ -35,9 +36,7 @@ function Wineries() {
 
     const renderWineries = () => {
         if (wineries) {
-            const startIndex = (page - 1) * PAGE_SIZE;
-            const endIndex = startIndex + PAGE_SIZE;
-            const displayedWineries = wineries.slice(startIndex, endIndex);
+            const displayedWineries = wineries;
 
             return displayedWineries.map((winery) => (
                 <TableRow

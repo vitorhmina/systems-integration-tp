@@ -1,0 +1,426 @@
+province,country,latitude,longitude
+Mendoza Province,Argentina,-34.644738,-58.622300
+Other,Argentina,-34.761694,-58.398591
+Armenia,Armenia,4.536307,-75.672375
+Australia Other,Australia,,
+New South Wales,Australia,-32.162959,147.032047
+South Australia,Australia,-30.534367,135.630121
+Tasmania,Australia,-42.035067,146.636689
+Victoria,Australia,-36.598610,144.678005
+Western Australia,Australia,-25.230301,121.018725
+Austria,Austria,48.281781,15.763246
+Burgenland,Austria,47.500000,16.416667
+Carnuntum,Austria,48.113454,16.861366
+Eisenberg,Austria,47.067963,15.848889
+Kamptal,Austria,48.469195,15.702131
+Kremstal,Austria,47.926392,14.078047
+Leithaberg,Austria,47.888220,16.581004
+Mittelburgenland,Austria,47.504516,16.494430
+Neusiedlersee,Austria,47.925751,16.686899
+Niederösterreich,Austria,48.281781,15.763246
+Steiermark,Austria,47.250000,15.166667
+Südburgenland,Austria,47.143723,16.284995
+Südoststeiermark,Austria,46.859672,15.850365
+Südsteiermark,Austria,46.774239,15.667013
+Thermenregion,Austria,48.046335,16.270762
+Traisental,Austria,48.112361,15.610307
+Vienna,Austria,48.208354,16.372504
+Wachau,Austria,48.327552,15.411646
+Wagram,Austria,48.295987,16.556845
+Wagram-Donauland,Austria,,
+Weinland Österreich,Austria,,
+Weinviertel,Austria,48.496842,16.334688
+Wiener Gemischter Satz,Austria,,
+Österreichischer Perlwein,Austria,,
+Österreichischer Sekt,Austria,,
+Mostar,Bosnia and Herzegovina,43.343586,17.807658
+Brazil,Brazil,12.446145,-69.925762
+Campanha,Brazil,-21.836111,-45.401986
+Pinto Bandeira,Brazil,-29.097719,-51.449826
+Santa Catarina,Brazil,-27.062837,-51.114965
+Serra Gaúcha,Brazil,-29.163142,-51.495526
+Serra do Sudeste,Brazil,-21.063809,-41.372343
+Vale Trentino,Brazil,,
+Vale dos Vinhedos,Brazil,-29.179043,-51.578960
+Black Sea Coastal,Bulgaria,,
+Bulgaria,Bulgaria,42.679294,23.301109
+Danube River Plains,Bulgaria,,
+Thracian Valley,Bulgaria,,
+British Columbia,Canada,55.001251,-125.002441
+Canada Other,Canada,,
+Ontario,Canada,50.000678,-86.000977
+Aconcagua Costa,Chile,-23.526831,-70.402217
+Aconcagua Valley,Chile,-32.829879,-71.046409
+Apalta,Chile,-34.635247,-71.322831
+Buin,Chile,-33.731974,-70.741962
+Bío Bío Valley,Chile,,
+Cachapoal Valley,Chile,-34.189933,-70.818402
+Casablanca & Leyda Valleys,Chile,,
+Casablanca Valley,Chile,,
+Casablanca-Curicó Valley,Chile,,
+Cauquenes Valley,Chile,,
+Central Valley,Chile,,
+Chile,Chile,-33.437700,-70.651067
+Choapa Valley,Chile,,
+Coelemu,Chile,-36.487600,-72.702332
+Colchagua Costa,Chile,,
+Colchagua Valley,Chile,-34.542245,-71.375240
+Curicó Valley,Chile,,
+Curicó and Leyda Valleys,Chile,,
+Curicó and Maipo Valleys,Chile,,
+Elqui Valley,Chile,-30.041161,-70.715224
+Itata Valley,Chile,,
+Leyda Valley,Chile,,
+Leyda Valley-Maipo Valley,Chile,,
+Limarí Valley,Chile,-30.641835,-71.260730
+Lolol Valley,Chile,,
+Loncomilla Valley,Chile,,
+Lontué Valley,Chile,,
+Maipo Valley,Chile,-34.012112,-70.124635
+Maipo Valley-Colchagua Valley,Chile,,
+Malleco,Chile,-37.796060,-72.651687
+Marchigue,Chile,-34.366867,-71.642149
+Maule Valley,Chile,,
+Molina,Chile,-35.113970,-71.279980
+Peumo,Chile,-34.395916,-71.169426
+Pirque,Chile,-33.634881,-70.572996
+Puente Alto,Chile,-33.609528,-70.575474
+Rapel Valley,Chile,,
+Requinoa,Chile,-34.284859,-70.817513
+Rio Claro,Chile,-35.214499,-71.431657
+Sagrada Familia,Chile,-34.999037,-71.381712
+San Antonio,Chile,-33.580862,-71.613238
+San Clemente,Chile,-35.537546,-71.485884
+Santa Cruz,Chile,-34.640324,-71.366130
+China,China,25.701745,-99.236325
+Croatia,Croatia,45.798288,15.947751
+Dalmatian Coast,Croatia,,
+Dingač,Croatia,42.939000,17.338215
+Hrvatsko Primorje,Croatia,45.532057,14.703035
+Hvar,Croatia,43.173941,16.556516
+Istria,Croatia,45.193435,13.915054
+Korčula,Croatia,42.943781,16.913476
+Krk,Croatia,45.090195,14.549668
+Kutjevo,Croatia,45.422507,17.881437
+Middle and South Dalmatia,Croatia,,
+North Dalmatia,Croatia,,
+Peljesac,Croatia,42.904568,17.475210
+Podunavlje,Croatia,45.630395,18.813503
+Commandaria,Cyprus,,
+Cyprus,Cyprus,35.129393,33.229783
+Kathikas,Cyprus,34.912449,32.425646
+Lemesos,Cyprus,34.685290,33.033266
+Pafos,Cyprus,34.774399,32.423159
+Pitsilia Mountains,Cyprus,,
+Moravia,Czech Republic,49.430722,17.067983
+Egypt,Egypt,34.077546,-86.163685
+England,England,51.563509,-1.793306
+Alsace,France,50.700690,3.161005
+Beaujolais,France,46.030222,4.414894
+Bordeaux,France,44.841225,-0.580036
+Burgundy,France,47.278087,4.222486
+Champagne,France,45.831944,-0.906667
+France Other,France,,
+Languedoc-Roussillon,France,43.654203,3.674670
+Loire Valley,France,47.449277,-0.349549
+Provence,France,44.058056,6.063851
+Rhône Valley,France,,
+Southwest France,France,44.912392,-93.328695
+Georgia,Georgia,33.940428,-83.373068
+Kakheti,Georgia,41.737352,45.672178
+Ahr,Germany,50.472874,6.947726
+Baden,Germany,53.002350,9.082096
+Franken,Germany,50.089924,11.922742
+Germany,Germany,52.505455,13.439838
+Landwein Rhein,Germany,,
+Mittelrhein,Germany,50.358709,7.596370
+Mosel,Germany,50.781026,12.478017
+Mosel-Saar-Ruwer,Germany,,
+Nahe,Germany,49.787432,7.485724
+Pfalz,Germany,49.366183,7.948661
+Rheingau,Germany,50.133940,8.070161
+Rheinhessen,Germany,49.904518,8.271108
+Württemberg,Germany,48.336650,9.099406
+Achaia,Greece,38.069275,21.872730
+Agioritikos,Greece,,
+Amindeo,Greece,40.689758,21.679075
+Amyndeon,Greece,,
+Arcadia,Greece,37.429089,22.423542
+Atalanti Valley,Greece,,
+Attica,Greece,37.872130,23.797527
+Beotia,Greece,38.357448,23.110124
+Central Greece,Greece,38.606484,22.943520
+Cephalonia,Greece,38.266032,20.537390
+Chalkidiki,Greece,40.330993,23.362172
+Corinth,Greece,37.938541,22.927377
+Corinthia,Greece,37.962991,22.733342
+Crete,Greece,35.308495,24.463342
+Cyclades,Greece,36.931228,24.728580
+Drama,Greece,41.149912,24.146884
+Epanomi,Greece,40.428337,22.926944
+Florina,Greece,40.732711,21.539368
+Goumenissa,Greece,40.946644,22.451941
+Greece,Greece,43.209018,-77.704665
+Halkidiki,Greece,40.330993,23.362172
+Imathia,Greece,40.517038,22.180720
+Ismarikos,Greece,,
+Korinthia,Greece,37.962991,22.733342
+Krania Olympus,Greece,,
+Lakonia,Greece,36.760280,22.790464
+Lesbos,Greece,39.175842,25.998914
+Letrinon,Greece,37.672074,21.436639
+Limnos,Greece,39.908869,25.149961
+Macedonia,Greece,40.889987,22.769363
+Mantinia,Greece,36.953561,22.158043
+Markopoulo,Greece,37.882831,23.932345
+Mavrodaphne de Cephalonie,Greece,,
+Mavrodaphne of Patras,Greece,,
+Messinia,Greece,37.043788,22.113446
+Monemvasia,Greece,36.687856,23.050565
+Mount Athos,Greece,40.231846,24.258236
+Muscat of Kefallonian,Greece,,
+Muscat of Patras,Greece,,
+Naoussa,Greece,40.630574,22.069606
+Nemea,Greece,37.820995,22.661306
+Pageon,Greece,,
+Pangeon,Greece,,
+Patras,Greece,38.246242,21.735085
+Peloponnese,Greece,37.363372,22.239498
+Rapsani,Greece,39.899002,22.614019
+Retsina,Greece,37.948253,23.647318
+Samos,Greece,37.724616,26.819292
+Santorini,Greece,36.407111,25.456664
+Sithonia,Greece,40.098442,23.877856
+Sterea Ellada,Greece,,
+Thessalikos,Greece,,
+Thraki,Greece,40.850244,25.836753
+Vin de Pays de Velvendo,Greece,,
+Eger,Hungary,47.898989,20.374367
+Hungary,Hungary,47.513153,19.083716
+Mátra,Hungary,47.885759,19.950719
+Sopron,Hungary,47.680306,16.598346
+Szekszárd,Hungary,46.348488,18.701663
+Tokaj,Hungary,48.123553,21.411390
+Tokaji,Hungary,48.165849,21.381341
+Villány,Hungary,45.869764,18.455521
+Nashik,India,20.011248,73.790236
+Dan,Israel,33.240091,35.653088
+Ella Valley,Israel,31.683869,34.994252
+Galil,Israel,31.989423,34.914443
+Galilee,Israel,32.800844,35.588973
+Golan Heights,Israel,33.040802,35.739289
+Haut-Judeé,Israel,,
+Israel,Israel,31.776615,35.203267
+Jerusalem Hills,Israel,31.751102,35.215387
+Judean Hills,Israel,31.666667,35.166667
+Negev,Israel,30.500000,34.916667
+Negev Hills,Israel,31.750226,35.214297
+Samson,Israel,31.926247,34.868966
+Shomron,Israel,32.420701,35.172227
+Upper Galilee,Israel,33.194409,35.568167
+Central Italy,Italy,42.838347,12.241403
+Italy Other,Italy,,
+Lombardy,Italy,45.570369,9.773252
+Northeastern Italy,Italy,,
+Northwestern Italy,Italy,42.106445,-80.098209
+Piedmont,Italy,45.060735,7.923549
+Sicily & Sardinia,Italy,40.630964,8.295523
+Southern Italy,Italy,39.288002,-76.599897
+Tuscany,Italy,43.458654,11.138920
+Veneto,Italy,45.647666,11.866525
+Bekaa Valley,Lebanon,,
+Lebanon,Lebanon,40.342968,-76.423382
+Moselle Luxembourgeoise,Luxembourg,49.671638,6.435511
+Tikves,Macedonia,41.994016,21.439519
+San Antonio de las Minas Valley,Mexico,,
+San Vicente,Mexico,15.090217,120.701095
+Valle de Guadalupe,Mexico,21.042653,-102.679865
+Cahul,Moldova,45.904409,28.194658
+Codru Region,Moldova,,
+Moldova,Moldova,45.914721,28.254173
+Guerrouane,Morocco,,
+Morocco,Morocco,28.334794,-10.370267
+Zenata,Morocco,33.659429,-7.418843
+Awatere Valley,New Zealand,-42.015411,173.405591
+Canterbury,New Zealand,-43.494176,171.809845
+Central Otago,New Zealand,-45.350509,169.696148
+East Coast,New Zealand,-38.153229,178.136752
+Gisborne,New Zealand,-38.661326,178.020649
+Gladstone,New Zealand,-46.392040,168.355510
+Hawke's Bay,New Zealand,-39.525651,176.761146
+Kumeu,New Zealand,-36.775310,174.554660
+Marlborough,New Zealand,-41.474475,173.833026
+Martinborough,New Zealand,-41.218325,175.459486
+Nelson,New Zealand,-41.271085,173.283676
+New Zealand,New Zealand,-41.290333,174.781928
+South Island,New Zealand,-43.586562,171.212329
+Waiheke Island,New Zealand,-36.793108,175.088386
+Waipara,New Zealand,-44.304273,168.681852
+Waipara Valley,New Zealand,,
+Wairarapa,New Zealand,-41.236180,175.219690
+Wairau Valley,New Zealand,-41.563541,173.531407
+Waitaki Valley,New Zealand,-44.748778,170.733057
+Ica,Peru,-14.332500,-75.499722
+Alenquer,Portugal,39.056633,-9.007606
+Alentejano,Portugal,38.842126,-7.587101
+Alentejo,Portugal,38.055100,-7.860580
+Alenteo,Portugal,,
+Algarve,Portugal,37.244922,-8.195956
+Bairrada,Portugal,39.646249,-8.241342
+Beira Atlantico,Portugal,,
+Beira Interior,Portugal,39.463450,-8.534916
+Beiras,Portugal,41.119780,-8.621101
+Bucelas,Portugal,38.901625,-9.118728
+Colares,Portugal,38.802066,-9.459324
+Douro,Portugal,41.134835,-7.117975
+Duriense,Portugal,38.731913,-9.150084
+Dão,Portugal,39.937559,-7.863877
+Estremadura,Portugal,39.150086,-9.064533
+Lisboa,Portugal,38.707751,-9.136592
+Madeira,Portugal,32.751750,-16.981749
+Minho,Portugal,41.736001,-8.346108
+Moscatel de Setúbal,Portugal,38.626858,-8.873702
+Moscatel do Douro,Portugal,,
+Obidos,Portugal,39.361951,-9.157153
+Palmela,Portugal,38.569601,-8.901165
+Península de Setúbal,Portugal,38.627278,-8.929895
+Port,Portugal,41.150220,-8.610350
+Portugal,Portugal,38.750976,-9.152182
+Portuguese Table Wine,Portugal,,
+Ribatejano,Portugal,38.955018,-8.986747
+Ribatejo,Portugal,39.202838,-8.471251
+Setubal,Portugal,38.524178,-8.893234
+Table wine,Portugal,,
+Tejo,Portugal,39.479918,-8.001126
+Terras do Dão,Portugal,38.389151,-28.228570
+Terras do Sado,Portugal,,
+Trás-os-Montes,Portugal,41.592986,-6.728827
+Távora-Varosa,Portugal,,
+Vinho Espumante,Portugal,,
+Vinho Espumante de Qualidade,Portugal,,
+Vinho Licoroso,Portugal,,
+Vinho Verde,Portugal,41.067500,-8.237269
+Vinho da Mesa,Portugal,,
+Dealu Mare,Romania,46.041710,22.795902
+Dealurile Hușilor,Romania,,
+Dealurile Munteniei,Romania,,
+Jidvei,Romania,46.229490,24.104520
+Murfatlar,Romania,44.174280,28.410796
+Panciu,Romania,45.907091,27.089899
+Recas,Romania,45.801730,21.509402
+Romania,Romania,44.477554,26.071342
+Sebes,Romania,45.726082,25.029808
+Tarnave,Romania,46.208274,24.543228
+Viile Timis,Romania,45.800265,21.291839
+Viile Timisului,Romania,,
+Vânju Mare,Romania,44.425033,22.871267
+Fruška Gora,Serbia,45.151592,19.711473
+Pocerina,Serbia,,
+Župa,Serbia,42.978391,20.365659
+Muzla,Slovakia,47.792519,18.597784
+Brda,Slovenia,46.016202,13.548910
+Dolenjska,Slovenia,46.032297,14.530172
+Goriska Brda,Slovenia,45.998465,13.522139
+Kras,Slovenia,45.755094,13.793283
+Primorska,Slovenia,46.070563,14.438947
+Slovenia,Slovenia,46.051665,14.501181
+Slovenska Istra,Slovenia,,
+Vipavska Dolina,Slovenia,45.886481,13.857156
+Štajerska,Slovenia,46.076221,14.525101
+Bot River,South Africa,-34.183606,19.223199
+Breede River Valley,South Africa,-33.725243,19.470752
+Breedekloof,South Africa,,
+Cape Agulhas,South Africa,-34.833290,19.999938
+Cape Peninsula,South Africa,-34.214881,18.410994
+Cape South Coast,South Africa,,
+Cederberg,South Africa,-32.351111,19.125556
+Ceres Plateau,South Africa,,
+Coastal Region,South Africa,,
+Constantia,South Africa,-34.028333,18.415556
+Darling,South Africa,-33.376426,18.379189
+Devon Valley,South Africa,-33.820434,18.499012
+Durbanville,South Africa,-33.840278,18.649444
+Eilandia,South Africa,,
+Elgin,South Africa,-34.148611,19.042778
+Elim,South Africa,-34.592224,19.759435
+Franschhoek,South Africa,-33.909167,19.119444
+Groenekloof,South Africa,-29.551797,30.297859
+Helderberg,South Africa,-34.049444,18.834444
+Hemel en Aarde,South Africa,-34.411591,19.206180
+Jonkershoek Valley,South Africa,-31.986080,20.090919
+Lutzville Valley,South Africa,,
+Malgas,South Africa,-34.299804,20.577028
+Northern Cape,South Africa,-29.573402,21.205136
+Olifants River,South Africa,-24.476086,30.473210
+Overberg,South Africa,-33.909897,18.848140
+Paardeberg,South Africa,-28.973721,25.086217
+Paarl,South Africa,-33.731028,18.964212
+Philadelphia,South Africa,-33.666635,18.580989
+Piekenierskloof,South Africa,-32.642936,18.947551
+Polkadraai Hills,South Africa,,
+Robertson,South Africa,-33.803585,19.881622
+Simonsberg-Paarl,South Africa,,
+Simonsberg-Stellenbosch,South Africa,-33.927113,18.880712
+South Africa,South Africa,-46.777573,37.791032
+Stellenbosch,South Africa,-33.934444,18.869167
+Swartland,South Africa,-33.293560,18.599383
+Tulbagh,South Africa,-33.285059,19.140667
+Vlootenburg,South Africa,,
+Walker Bay,South Africa,-34.518330,19.288039
+Wellington,South Africa,-33.643055,19.010556
+Western Cape,South Africa,-33.546977,20.727530
+Andalucia,Spain,37.339996,-4.581161
+Catalonia,Spain,41.852309,1.574504
+Central Spain,Spain,10.652700,-61.512259
+Galicia,Spain,42.619460,-7.863112
+Levante,Spain,37.894600,-4.753325
+Northern Spain,Spain,,
+Spain Other,Spain,,
+Spanish Islands,Spain,28.118927,-15.430020
+Neuchâtel,Switzerland,46.989583,6.929264
+Switzerland,Switzerland,46.939424,7.465359
+Ticino,Switzerland,46.335191,8.752590
+Valais,Switzerland,46.230306,7.660576
+Aegean,Turkey,38.056738,28.553973
+Ankara,Turkey,39.920776,32.854050
+Cappadocia,Turkey,38.721901,35.487321
+Elazığ,Turkey,38.582477,39.396179
+Elazığ-Diyarbakir,Turkey,38.497133,39.373194
+Thrace,Turkey,41.217011,27.116227
+Turkey,Turkey,41.382271,33.780708
+Urla-Thrace,Turkey,,
+America,US,17.789187,-64.708057
+Arizona,US,34.395342,-111.763275
+California,US,36.701463,-118.755997
+Colorado,US,38.725178,-105.607716
+Connecticut,US,41.650020,-72.734216
+Hawaii,US,19.593802,-155.428370
+Idaho,US,43.644764,-114.015407
+Illinois,US,40.079661,-89.433729
+Iowa,US,41.921673,-93.312271
+Kentucky,US,37.572603,-85.155141
+Massachusetts,US,42.378877,-72.032366
+Michigan,US,43.621196,-84.682435
+Missouri,US,38.760482,-92.561788
+Nevada,US,39.515883,-116.853722
+New Jersey,US,40.075738,-74.404162
+New Mexico,US,34.580207,-105.996047
+New York,US,40.712728,-74.006015
+North Carolina,US,35.672964,-79.039292
+Ohio,US,40.225357,-82.688140
+Oregon,US,43.979280,-120.737257
+Pennsylvania,US,40.969989,-77.727883
+Rhode Island,US,41.796241,-71.599237
+Texas,US,31.263891,-98.545612
+Vermont,US,44.599072,-72.500261
+Virginia,US,37.123225,-78.492772
+Washington,US,38.895098,-77.036385
+Washington-Oregon,US,45.560188,-123.058791
+Ukraine,Ukraine,50.448558,30.527162
+Atlantida,Uruguay,-34.774389,-55.760588
+Canelones,Uruguay,-34.622248,-55.990380
+Juanico,Uruguay,-34.595268,-56.255238
+Montevideo,Uruguay,-34.905892,-56.191310
+Progreso,Uruguay,-34.679864,-56.215473
+San Jose,Uruguay,-34.455000,-56.616944
+Uruguay,Uruguay,-32.504939,-53.504112

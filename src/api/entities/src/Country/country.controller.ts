@@ -1,4 +1,4 @@
-import { Controller, Get, Post, Body, Param, Put, Delete } from '@nestjs/common';
+import { Controller, Get, Post, Body, Param, Put, Delete, Query } from '@nestjs/common';
 import { CountryService } from './country.service';
 
 @Controller('country')
@@ -17,8 +17,8 @@ export class CountryController {
     }
 
     @Get()
-    async findAll() {
-      return this.countryService.findAll();
+    async findAll(@Query('page') page?: string, @Query('size') size?: string) {
+      return this.countryService.findAll(page, size);
     }
 
     @Put(':id')

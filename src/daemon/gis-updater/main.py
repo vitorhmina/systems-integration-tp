@@ -2,10 +2,11 @@
 Fills in the coordinates of provinces.
 
 Every POLLING_FREQ seconds it takes up to ENTITIES_PER_ITERATION provinces that have no
-coordinates yet, looks each one up with OpenStreetMap's Nominatim, and saves the result as
-a PostGIS point. Reading the work from the database, instead of from a message sent when the
+coordinates yet, finds their coordinates, and saves them as a PostGIS point. Coordinates come
+from coordinates.csv when the province is in it, and from OpenStreetMap's Nominatim otherwise. Reading the work from the database, instead of from a message sent when the
 province is imported, means it can't miss a province that the migrator hasn't created yet.
 """
+import csv
 import json
 import os
 import sys
@@ -19,9 +20,9 @@ POLLING_FREQ = int(sys.argv[1]) if len(sys.argv) >= 2 else 60
 ENTITIES_PER_ITERATION = int(sys.argv[2]) if len(sys.argv) >= 3 else 10
 
 DB_PARAMS = {
-    "dbname": "is",
-    "user": "is",
-    "password": "is",
+    "dbname": os.environ["POSTGRES_DB"],
+    "user": os.environ["POSTGRES_USER"],
+    "password": os.environ["POSTGRES_PASSWORD"],
     "host": "db-rel",
     "port": 5432,
 }
@@ -33,6 +34,24 @@ _last_request = 0.0
 
 # Provinces Nominatim couldn't find, so they aren't looked up again on every pass
 not_found = set()
+
+# Coordinates looked up in earlier runs: (province, country) -> (latitude, longitude), or None
+# for a place Nominatim doesn't know. Nominatim allows one request per second, so without this
+# a fresh start takes minutes to fill the map.
+CACHE_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "coordinates.csv")
+
+
+def load_cache():
+    cache = {}
+    if os.path.exists(CACHE_FILE):
+        with open(CACHE_FILE, newline="", encoding="utf-8") as file:
+            for row in csv.DictReader(file):
+                coordinates = (float(row["latitude"]), float(row["longitude"])) if row["latitude"] else None
+                cache[(row["province"], row["country"])] = coordinates
+    return cache
+
+
+cache = load_cache()
 
 
 def fetch_coordinates(province, country):
@@ -72,7 +91,10 @@ def update_once():
         provinces = provinces_without_coordinates(cursor)
         for province_id, province, country in provinces:
             try:
-                coordinates = fetch_coordinates(province, country)
+                if (province, country) in cache:
+                    coordinates = cache[(province, country)]
+                else:
+                    coordinates = fetch_coordinates(province, country)
             except Exception as e:
                 print(f"Could not look up {province}, {country}: {e}")
                 continue
@@ -93,7 +115,7 @@ def update_once():
 
 
 if __name__ == "__main__":
-    print(f"Looking for provinces without coordinates every {POLLING_FREQ} s")
+    print(f"Loaded {len(cache)} cached coordinates. Looking for provinces without coordinates every {POLLING_FREQ} s")
     while True:
         try:
             updated = update_once()

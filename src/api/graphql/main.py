@@ -1,176 +1,92 @@
+import os
 import sys
-import psycopg2
-import uuid
 
-from flask import Flask, request, jsonify
 import magql
-from flask_magql import MagqlExtension
+import psycopg2
+from psycopg2.extras import RealDictCursor
+from flask import Flask
 from flask_cors import CORS
+from flask_magql import MagqlExtension
 
 app = Flask(__name__)
 CORS(app)
-app.config["DEBUG"] = True
 
-DATABASE_URL = "postgresql://is:is@db-rel:5432/is"
+DB_PARAMS = {
+    "dbname": os.environ["POSTGRES_DB"],
+    "user": os.environ["POSTGRES_USER"],
+    "password": os.environ["POSTGRES_PASSWORD"],
+    "host": "db-rel",
+    "port": "5432",
+}
 
-schema = magql.Schema()
 
-# 4 - List All Wines belonging to a country
-@schema.query.field("winesByCountry", "[Wine]")
-def resolve_wines_by_country(parent, info, country_name: str):
-    conn = psycopg2.connect(DATABASE_URL)
-    cursor = conn.cursor()
-
+def fetch_all(query, params=None):
+    connection = psycopg2.connect(**DB_PARAMS)
     try:
-        # Fetch the country from the database
-        cursor.execute("SELECT id FROM country WHERE name = %s", (country_name,))
-        country_id = cursor.fetchone()
-
-        if not country_id:
-            return []
-
-        # Fetch all wines belonging to the country
-        cursor.execute(
-            """
-            SELECT w.id, w.name, w.points, w.price, w.variety
-            FROM wine w
-            JOIN province p ON w.id_province = p.id
-            WHERE p.id_country = %s
-            """,
-            (country_id,)
-        )
-        wines_data = cursor.fetchall()
-
-        # Convert the result to a list of dictionaries
-        wines = [
-            {
-                "id": wine[0],
-                "name": wine[1],
-                "points": wine[2],
-                "price": float(wine[3]),
-                "variety": wine[4],
-            }
-            for wine in wines_data
-        ]
-
-        return wines
-
+        with connection.cursor(cursor_factory=RealDictCursor) as cursor:
+            cursor.execute(query, params)
+            return cursor.fetchall()
     finally:
-        cursor.close()
-        conn.close()
+        connection.close()
 
 
-# 5 - List All Wines that match an input amount of points
-@schema.query.field("winesByPoints", "[Wine]")
-def resolve_wines_by_points(parent, info, points: int):
-    conn = psycopg2.connect(DATABASE_URL)
-    cursor = conn.cursor()
+def row_fields(**types):
+    """Fields that read their value from a database row (a dict), not from attributes."""
+    return {name: magql.Field(type, resolve=magql.resolve_item) for name, type in types.items()}
 
-    try:
-        # Fetch wines by points
-        cursor.execute(
-            """
-            SELECT id, name, points, price, variety
-            FROM wine
-            WHERE points = %s
-            """,
-            (points,)
-        )
-        wines_data = cursor.fetchall()
 
-        # Convert the result to a list of dictionaries
-        wines = [
-            {
-                "id": wine[0],
-                "name": wine[1],
-                "points": wine[2],
-                "price": float(wine[3]),
-                "variety": wine[4],
-            }
-            for wine in wines_data
-        ]
+Wine = magql.Object("Wine", fields=row_fields(
+    id="ID!",
+    name="String!",
+    points="Int!",
+    price="Float",
+    variety="String!",
+    province="String!",
+    country="String!",
+))
 
-        return wines
+Winery = magql.Object("Winery", fields=row_fields(
+    id="ID!",
+    name="String!",
+))
 
-    finally:
-        cursor.close()
-        conn.close()
+schema = magql.Schema(types=[Wine, Winery])
 
-# 7 - Get Wineries Ordered By Name
-@schema.query.field("wineriesOrderedByName", "[Winery]")
-def resolve_wineries_ordered_by_name(parent, info):
-    conn = psycopg2.connect(DATABASE_URL)
-    cursor = conn.cursor()
+WINES = """
+    SELECT w.id, w.name, w.points, w.price::float AS price, w.variety,
+           p.name AS province, c.name AS country
+    FROM wine w
+    JOIN province p ON p.id = w.id_province
+    JOIN country c ON c.id = p.id_country
+"""
 
-    try:
-        # Fetch wineries ordered by name
-        cursor.execute(
-            """
-            SELECT id, name
-            FROM winery
-            ORDER BY name
-            """
-        )
-        wineries_data = cursor.fetchall()
 
-        # Convert the result to a list of dictionaries
-        wineries = [
-            {
-                "id": winery[0],
-                "name": winery[1],
-            }
-            for winery in wineries_data
-        ]
+@schema.query.field("winesByCountry", "[Wine!]!", args={"country": "String!"})
+def resolve_wines_by_country(parent, info, **kwargs):
+    return fetch_all(WINES + " WHERE c.name = %s ORDER BY w.name", (kwargs["country"],))
 
-        return wineries
 
-    finally:
-        cursor.close()
-        conn.close()
+@schema.query.field("winesByPoints", "[Wine!]!", args={"points": "Int!"})
+def resolve_wines_by_points(parent, info, **kwargs):
+    return fetch_all(WINES + " WHERE w.points = %s ORDER BY w.name", (kwargs["points"],))
 
-# 8 - Get Average Points of Wines for a Province
-@schema.query.field("averagePointsByProvince", "Float")
-def resolve_average_points_by_province(parent, info, province_name: str):
-    conn = psycopg2.connect(DATABASE_URL)
-    cursor = conn.cursor()
 
-    try:
-        # Fetch the province from the database
-        cursor.execute("SELECT id FROM province WHERE name = %s", (province_name,))
-        province_id = cursor.fetchone()
+@schema.query.field("wineriesOrderedByName", "[Winery!]!")
+def resolve_wineries_ordered_by_name(parent, info, **kwargs):
+    return fetch_all("SELECT id, name FROM winery ORDER BY name")
 
-        if not province_id:
-            return None
 
-        # Fetch the average points of wines in the province
-        cursor.execute(
-            """
-            SELECT AVG(points) 
-            FROM wine
-            WHERE id_province = %s
-            """,
-            (province_id,)
-        )
-        average_points = cursor.fetchone()[0]
+@schema.query.field("averagePointsByProvince", "Float", args={"province": "String!"})
+def resolve_average_points_by_province(parent, info, **kwargs):
+    rows = fetch_all(
+        "SELECT AVG(w.points)::float AS average FROM wine w JOIN province p ON p.id = w.id_province WHERE p.name = %s",
+        (kwargs["province"],),
+    )
+    return rows[0]["average"]
 
-        return float(average_points) if average_points is not None else None
 
-    finally:
-        cursor.close()
-        conn.close()
-
-magql_ext = MagqlExtension(schema)
-magql_ext.init_app(app)
-
-@app.route('/graphql', methods=['POST'])
-def graphql():
-    # Access the GraphQL query from the request
-    graphql_query = request.get_json().get("query", "")
-    
-    # Execute the GraphQL query
-    result = magql_ext.execute(graphql_query)
-    
-    return result
+# Serves POST /graphql, GET /graphiql and GET /schema.graphql
+MagqlExtension(schema).init_app(app)
 
 if __name__ == '__main__':
-    app.run(host="0.0.0.0", port=sys.argv[1])
+    app.run(host="0.0.0.0", port=int(sys.argv[1]))

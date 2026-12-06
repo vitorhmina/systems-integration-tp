@@ -1,48 +1,43 @@
 package main
 
 import (
+	"errors"
 	"fmt"
 	"log"
-	"strings"
+	"net/url"
+	"os"
 	"strconv"
-	"gopkg.in/resty.v1"
+	"sync"
+	"sync/atomic"
+	"time"
 
 	"github.com/streadway/amqp"
+	"gopkg.in/resty.v1"
 )
 
 const (
-	RabbitMQURL = "amqp://is:is@rabbitMQ:5672/is"
 	ImportQueue = "import_queue"
-	APIURL = "http://api-entities:8080"
+	// Messages the migrator gives up on are moved here, to be looked at later
+	FailedQueue = "import_queue.failed"
+	APIURL      = "http://api-entities:8080"
+
+	// How many times a message is tried before it's moved to the failed queue
+	maxAttempts = 5
+	// The wait before the second try; it doubles after each failed try
+	firstRetryDelay = 500 * time.Millisecond
 )
 
-type CountryData struct {
-    Name    string `json:"name"`
+// The entities API endpoint for each message type. The watcher sends the body in the shape
+// the API expects, so the migrator only has to pick the endpoint.
+var endpoints = map[string]string{
+	"Country":  "country",
+	"Province": "province",
+	"Taster":   "taster",
+	"Winery":   "winery",
+	"Wine":     "wine",
 }
 
-type ProvinceData struct {
-    Name    string `json:"name"`
-	CountryName string `json:"country_name"`
-}
-
-type WineData struct {
-    Name    string `json:"name"`
-	Points  int   `json:"points"`
-	Price    string `json:"price"`
-	Variety    string `json:"variety"`
-	ProvinceName string `json:"province_name"`
-	TasterName string `json:"taster_name"`
-	WineryName string `json:"winery_name"`
-}
-
-type TasterData struct {
-    Name    string `json:"name"`
-	Twitter_handle    string `json:"twitter_handle"`
-}
-
-type WineryData struct {
-    Name    string `json:"name"`
-}
+var client = resty.New()
 
 func checkError(err error) {
 	if err != nil {
@@ -50,259 +45,113 @@ func checkError(err error) {
 	}
 }
 
-func callAPI(entityName string, message amqp.Delivery) error {
-	client := resty.New()
+// mustGetenv returns the environment variable, or stops the migrator if it isn't set
+func mustGetenv(name string) string {
+	value := os.Getenv(name)
+	if value == "" {
+		log.Fatalf("%s is not set", name)
+	}
+	return value
+}
 
-	apiEndpoint := fmt.Sprintf("%s/%s", APIURL, entityName)
+// apiError is a response from the entities API that isn't a success
+type apiError struct {
+	status int
+	detail string
+}
 
-	switch entityName {
-	case "Country":
+func (e *apiError) Error() string {
+	return fmt.Sprintf("API returned %d: %s", e.status, e.detail)
+}
 
-		countryData := CountryData{Name: extractCountryName(message.Body)}
-		resp, err := client.R().
-			SetHeader("Content-Type", "application/json").
-			SetBody(countryData).
-			Post(apiEndpoint)
+// retryable tells whether trying again could succeed. Network errors, server errors (such as
+// two workers creating the same entity at once) and rate limits are worth retrying. Any other
+// response, such as invalid data or a missing province, will fail every time.
+func retryable(err error) bool {
+	var apiErr *apiError
+	if !errors.As(err, &apiErr) {
+		return true
+	}
+	return apiErr.status >= 500 || apiErr.status == 429
+}
 
-		if err != nil {
-			return err
-		}
-
-		if resp.StatusCode() != 201 {
-			return fmt.Errorf("API request failed with status code: %d", resp.StatusCode())
-		}
-
-	case "Province":
-
-		provinceData, err := extractProvinceData(message.Body)
-
-		resp, err := client.R().
-			SetHeader("Content-Type", "application/json").
-			SetBody(provinceData).
-			Post(apiEndpoint)
-
-		if err != nil {
-			return err
-		}
-
-		if resp.StatusCode() != 201 {
-			return fmt.Errorf("API request failed with status code: %d", resp.StatusCode())
-		}
-
-	case "Wine":
-
-		wineData, err := extractWineData(message.Body)
-
-		resp, err := client.R().
-			SetHeader("Content-Type", "application/json").
-			SetBody(wineData).
-			Post(apiEndpoint)
-
-		if err != nil {
-			return err
-		}
-
-		if resp.StatusCode() != 201 {
-			log.Printf("API request failed. Status code: %d, Response body: %s", resp.StatusCode(), resp.Body())
-			return fmt.Errorf("API request failed with status code: %d", resp.StatusCode())
-		}
-
-	case "Taster":
-
-		tasterData, err := extractTasterData(message.Body)
-		resp, err := client.R().
-			SetHeader("Content-Type", "application/json").
-			SetBody(tasterData).
-			Post(apiEndpoint)
-
-		if err != nil {
-			return err
-		}
-
-		if resp.StatusCode() != 201 {
-			return fmt.Errorf("API request failed with status code: %d", resp.StatusCode())
-		}
-
-	case "Winery":
-
-		wineryData, err := extractWineryData(message.Body)
-		fmt.Println("Extracted Winery Name:", wineryData.Name)
-
-		resp, err := client.R().
-			SetHeader("Content-Type", "application/json").
-			SetBody(wineryData).
-			Post(apiEndpoint)
-
-		if err != nil {
-			return err
-		}
-
-		if resp.StatusCode() != 201 {
-			return fmt.Errorf("API request failed with status code: %d", resp.StatusCode())
-		}
-
-	default:
-		return fmt.Errorf("Unsupported entity: %s", entityName)
+// callAPI creates the entity in the message through the entities API
+func callAPI(message amqp.Delivery) error {
+	endpoint, ok := endpoints[message.Type]
+	if !ok {
+		return &apiError{status: 400, detail: fmt.Sprintf("unsupported entity: %q", message.Type)}
 	}
 
+	resp, err := client.R().
+		SetHeader("Content-Type", "application/json").
+		SetBody(message.Body).
+		Post(fmt.Sprintf("%s/%s", APIURL, endpoint))
+	if err != nil {
+		return err
+	}
+
+	if !resp.IsSuccess() {
+		return &apiError{status: resp.StatusCode(), detail: string(resp.Body())}
+	}
 	return nil
 }
 
-// Function to extract entity name from the message body
-func extractEntityName(body []byte) string {
-	// Convert the message body to a string
-	messageStr := string(body)
-
-	// Check if the message starts with "Import "
-	if !strings.HasPrefix(messageStr, "Import ") {
-		return ""
-	}
-
-	// Extract the entity name
-	parts := strings.SplitN(messageStr, " ", 3)
-	if len(parts) == 3 {
-		entityName := strings.TrimSpace(parts[1]) // Trim spaces from the extracted entity name
-		return strings.TrimSuffix(entityName, ":") // Trim the colon at the end
-	}
-
-	return ""
+// counters for the progress lines
+type counters struct {
+	processed atomic.Int64
+	failed    atomic.Int64
 }
 
-// Function to extract country name from the message body
-func extractCountryName(body []byte) string {
-	// Convert the message body to a string
-	messageStr := string(body)
+// handle creates the message's entity, retrying errors that may pass, and then acknowledges the
+// message. A message that still fails is rejected, and RabbitMQ moves it to the failed queue.
+func handle(message amqp.Delivery, counts *counters) {
+	delay := firstRetryDelay
+	for attempt := 1; ; attempt++ {
+		err := callAPI(message)
+		if err == nil {
+			if err := message.Ack(false); err != nil {
+				log.Printf("Error acknowledging message: %v", err)
+			}
+			break
+		}
 
-	// Check if the message starts with "Import country: "
-	if !strings.HasPrefix(messageStr, "Import Country: ") {
-		return ""
+		if !retryable(err) || attempt == maxAttempts {
+			log.Printf("Giving up on %s %s after %d attempt(s): %v", message.Type, message.Body, attempt, err)
+			counts.failed.Add(1)
+			if err := message.Nack(false, false); err != nil {
+				log.Printf("Error rejecting message: %v", err)
+			}
+			break
+		}
+
+		time.Sleep(delay)
+		delay *= 2
 	}
 
-	// Extract the country name
-	countryName := strings.TrimPrefix(messageStr, "Import Country: ")
-
-	return countryName
+	if n := counts.processed.Add(1); n%5000 == 0 {
+		fmt.Printf("Processed %d messages, %d failed\n", n, counts.failed.Load())
+	}
 }
 
-// Function to extract province data from the message body
-func extractProvinceData(body []byte) (ProvinceData, error) {
-	var provinceData ProvinceData
-
-	// Convert the message body to a string
-	messageStr := string(body)
-
-	// Check if the message starts with "Import Province: "
-	if !strings.HasPrefix(messageStr, "Import Province: ") {
-		return provinceData, fmt.Errorf("Invalid Province message format")
+// workerCount is how many messages are sent to the API at once (MIGRATOR_WORKERS, default 8)
+func workerCount() int {
+	if n, err := strconv.Atoi(os.Getenv("MIGRATOR_WORKERS")); err == nil && n > 0 {
+		return n
 	}
-
-	// Extract the substring after "Import Province: "
-	provinceInfo := strings.TrimPrefix(messageStr, "Import Province: ")
-
-	// Split the provinceInfo into name and country name using ","
-	parts := strings.SplitN(provinceInfo, ",", 2)
-	if len(parts) != 2 {
-		return provinceData, fmt.Errorf("Invalid Province message format")
-	}
-
-	// Extract the province name and country name
-	provinceData.Name = strings.TrimSpace(parts[0])
-	provinceData.CountryName = strings.TrimSpace(parts[1])
-
-	return provinceData, nil
+	return 8
 }
-
-// Function to extract wine data from the message body
-func extractWineData(body []byte) (WineData, error) {
-	var wineData WineData
-
-	// Convert the message body to a string
-	messageStr := string(body)
-
-	// Check if the message starts with "Import Wine: "
-	if !strings.HasPrefix(messageStr, "Import Wine: ") {
-		return wineData, fmt.Errorf("Invalid Wine message format")
-	}
-
-	// Extract the substring after "Import Wine: "
-	wineInfo := strings.TrimPrefix(messageStr, "Import Wine: ")
-
-	// Split the wineInfo into individual attributes using ","
-	parts := strings.SplitN(wineInfo, ",", 7)
-	if len(parts) != 7 {
-		return wineData, fmt.Errorf("Invalid Wine message format")
-	}
-
-	// Extract the wine data attributes
-	wineData.Name = strings.TrimSpace(parts[0])
-	wineData.Points, _ = strconv.Atoi(strings.TrimSpace(parts[1]))
-	wineData.Price = strings.TrimSpace(parts[2])
-	wineData.Variety = strings.TrimSpace(parts[3])
-	wineData.ProvinceName = strings.TrimSpace(parts[4])
-	wineData.TasterName = strings.TrimSpace(parts[5])
-	wineData.WineryName = strings.TrimSpace(parts[6])
-
-	return wineData, nil
-}
-
-
-// Function to extract taster data from the message body
-func extractTasterData(body []byte) (TasterData, error) {
-	var tasterData TasterData
-
-	// Convert the message body to a string
-	messageStr := string(body)
-
-	// Find the starting position of the name
-	nameStart := strings.Index(messageStr, "Import Taster: ")
-	if nameStart == -1 {
-		return TasterData{}, fmt.Errorf("Invalid Taster message format")
-	}
-
-	// Extract the substring after "Import Taster: "
-	nameAndHandle := strings.TrimSpace(messageStr[nameStart+15:])
-
-	// Find the position of the comma (",") separating name and handle
-	commaIndex := strings.Index(nameAndHandle, ",")
-	if commaIndex == -1 {
-		return TasterData{}, fmt.Errorf("Invalid Taster message format")
-	}
-
-	// Extract the name and Twitter handle
-	tasterData.Name = strings.TrimSpace(nameAndHandle[:commaIndex])
-	tasterData.Twitter_handle = strings.TrimSpace(nameAndHandle[commaIndex+1:])
-
-	return tasterData, nil
-}
-
-// Function to extract winery data from the message body
-func extractWineryData(body []byte) (WineryData, error) {
-	var wineryData WineryData
-
-	// Convert the message body to a string
-	messageStr := string(body)
-
-	// Check if the message starts with "Import Winery: "
-	if !strings.HasPrefix(messageStr, "Import Winery: ") {
-		return wineryData, fmt.Errorf("Invalid Winery message format")
-	}
-
-	// Extract the substring after "Import Winery: "
-	wineryName := strings.TrimPrefix(messageStr, "Import Winery: ")
-
-	// Set the winery name in the WineryData struct
-	wineryData.Name = strings.TrimSpace(wineryName)
-
-	return wineryData, nil
-}
-
-
 
 func main() {
 
 	fmt.Println("Migrator: Listening for import tasks...")
 
-	connection, err := amqp.Dial(RabbitMQURL)
+	brokerURL := url.URL{
+		Scheme: "amqp",
+		User:   url.UserPassword(mustGetenv("RABBITMQ_DEFAULT_USER"), mustGetenv("RABBITMQ_DEFAULT_PASS")),
+		Host:   "rabbitMQ:5672",
+		Path:   mustGetenv("RABBITMQ_DEFAULT_VHOST"),
+	}
+	connection, err := amqp.Dial(brokerURL.String())
 	checkError(err)
 	defer connection.Close()
 
@@ -310,20 +159,24 @@ func main() {
 	checkError(err)
 	defer channel.Close()
 
-	queue, err := channel.QueueDeclare(
-		ImportQueue,
-		false,
-		false,
-		false,
-		false,
-		nil,
-	)
+	// Durable queues, declared the same way as in the watcher. Rejected messages go to FailedQueue.
+	_, err = channel.QueueDeclare(FailedQueue, true, false, false, false, nil)
 	checkError(err)
+	queue, err := channel.QueueDeclare(ImportQueue, true, false, false, false, amqp.Table{
+		"x-dead-letter-exchange":    "",
+		"x-dead-letter-routing-key": FailedQueue,
+	})
+	checkError(err)
+
+	workers := workerCount()
+
+	// With manual acks, RabbitMQ only hands over this many unacknowledged messages at a time
+	checkError(channel.Qos(workers*4, 0, false))
 
 	messages, err := channel.Consume(
 		queue.Name,
 		"",
-		true,
+		false, // auto-ack off: a message is acknowledged once the API call is done
 		false,
 		false,
 		false,
@@ -331,27 +184,25 @@ func main() {
 	)
 	checkError(err)
 
+	// Messages of the same type are sent to the API in parallel. When the type changes, the
+	// migrator first waits for the messages in flight: a wine needs its province, taster and
+	// winery to exist, and the watcher sends those before the wines that use them.
+	var counts counters
+	var inFlight sync.WaitGroup
+	slots := make(chan struct{}, workers)
+	currentType := ""
+
 	for message := range messages {
-		fmt.Printf("Received import task: %s\n", message.Body)
-
-		// Extract the entity name from the message body
-		entityName := extractEntityName(message.Body)
-		if entityName == "" {
-			log.Printf("Invalid message format. Skipping.")
-			continue
+		if message.Type != currentType {
+			inFlight.Wait()
+			currentType = message.Type
 		}
 
-		fmt.Printf("Extracted entity name: %s\n", entityName)
-	
-		// Call the API with the extracted entity name
-		err := callAPI(entityName, message)
-		if err != nil {
-			log.Printf("Error calling API: %v", err)
-			// Handle the error as needed
-		}
-
-		fmt.Println("Import task processed.")
+		slots <- struct{}{}
+		inFlight.Add(1)
+		go func(message amqp.Delivery) {
+			defer func() { <-slots; inFlight.Done() }()
+			handle(message, &counts)
+		}(message)
 	}
-	
-	
 }

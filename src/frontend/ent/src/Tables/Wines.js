@@ -20,11 +20,12 @@ function Wines() {
     const [loading, setLoading] = useState(true);
 
     useEffect(() => {
-        fetch(`http://localhost:20001/Wine`)
+        // The API sends one page at a time, with the total for the page count
+        fetch(`http://localhost:20001/Wine?page=${page}&size=${PAGE_SIZE}`)
             .then((response) => response.json())
             .then((data) => {
-                setWines(data);
-                setMaxDataSize(data.length);
+                setWines(data.items);
+                setMaxDataSize(data.total);
                 setLoading(false);
             })
             .catch((error) => {
@@ -35,9 +36,7 @@ function Wines() {
 
     const renderWines = () => {
         if (wines) {
-            const startIndex = (page - 1) * PAGE_SIZE;
-            const endIndex = startIndex + PAGE_SIZE;
-            const displayedWines = wines.slice(startIndex, endIndex);
+            const displayedWines = wines;
 
             return displayedWines.map((wine) => (
                 <TableRow

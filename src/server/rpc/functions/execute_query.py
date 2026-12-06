@@ -1,33 +1,19 @@
+import os
+
 import psycopg2
 
+
 def execute_query(query, params=None):
-    connection = None
-    cursor = None
-    result = []
-
+    """Runs a query on the XML database and returns its rows (an empty list if it has none)."""
+    connection = psycopg2.connect(
+        user=os.environ["POSTGRES_USER"],
+        password=os.environ["POSTGRES_PASSWORD"],
+        host="db-xml",
+        port="5432",
+        database=os.environ["POSTGRES_DB"])
     try:
-        connection = psycopg2.connect(
-            user="is",
-            password="is",
-            host="db-xml",
-            port="5432",
-            database="is")
-        cursor = connection.cursor()
-
-        # In case the query has params, execute bind the values to the query
-        cursor.execute(query, params) if params else cursor.execute(query)
-
-        connection.commit()
-
-        result = cursor.fetchall()
-
-    except (Exception, psycopg2.Error) as error:
-        print("Error executing the query:", error)
-        result = f"Error: {error}"
-
+        with connection.cursor() as cursor:
+            cursor.execute(query, params)
+            return cursor.fetchall() if cursor.description is not None else []
     finally:
-        if connection:
-            cursor.close()
-            connection.close()
-
-    return result
+        connection.close()
