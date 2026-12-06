@@ -5,32 +5,39 @@ import (
 	"encoding/xml"
 	"fmt"
 	"log"
-    "time" 
+	"os"
+	"strconv"
+	"time"
 
 	_ "github.com/lib/pq"
 	"github.com/streadway/amqp"
 )
 
+const queueName = "import_queue"
+
+// How often to print progress while publishing a document
+const progressEvery = 5000
+
 type Country struct {
-	ID       int       `xml:"id,attr"`
-	Name     string    `xml:"name,attr"`
+	ID        int        `xml:"id,attr"`
+	Name      string     `xml:"name,attr"`
 	Provinces []Province `xml:"Provinces>Province"`
 }
 
 type Province struct {
-	ID      int    `xml:"id,attr"`
-	Name    string `xml:"name,attr"`
-	Wines    []Wine `xml:"Wines>Wine"`
+	ID    int    `xml:"id,attr"`
+	Name  string `xml:"name,attr"`
+	Wines []Wine `xml:"Wines>Wine"`
 }
 
 type Wine struct {
-	ID           int    `xml:"id,attr"`
-	Name         string `xml:"name,attr"`
-	Points       int    `xml:"points,attr"`
-	Price        string `xml:"price,attr"`
-	Variety      string `xml:"variety,attr"`
-    TasterRef    int    `xml:"taster_ref,attr"`
-	WineryRef    int    `xml:"winery_ref,attr"`
+	ID        int    `xml:"id,attr"`
+	Name      string `xml:"name,attr"`
+	Points    int    `xml:"points,attr"`
+	Price     string `xml:"price,attr"`
+	Variety   string `xml:"variety,attr"`
+	TasterRef int    `xml:"taster_ref,attr"`
+	WineryRef int    `xml:"winery_ref,attr"`
 }
 
 type Winery struct {
@@ -39,64 +46,42 @@ type Winery struct {
 }
 
 type Taster struct {
-    ID              int    `xml:"id,attr"`
-    Name     string `xml:"name,attr"`
-	Twitter_handle     string `xml:"twitter_handle,attr"`
+	ID             int    `xml:"id,attr"`
+	Name           string `xml:"name,attr"`
+	Twitter_handle string `xml:"twitter_handle,attr"`
 }
 
 type WineReviews struct {
 	Countries []Country `xml:"Countries>Country"`
-    Tasters   []Taster  `xml:"Tasters>Taster"`
-    Wineries  []Winery  `xml:"Wineries>Winery"`
+	Tasters   []Taster  `xml:"Tasters>Taster"`
+	Wineries  []Winery  `xml:"Wineries>Winery"`
 }
 
+// publisher sends import messages on one channel and counts them
+type publisher struct {
+	ch   *amqp.Channel
+	sent int
+}
 
-func sendMessageToBroker(entityName string, message string, ch *amqp.Channel) bool { //message
-    // Create the connection string
-    connectionString := fmt.Sprintf("amqp://is:is@rabbitMQ:5672/is")
-
-    // Create a new AMQP connection
-    conn, err := amqp.Dial(connectionString)
-    if err != nil {
-        CheckError(err)
-        return false
-    }
-    defer conn.Close()
-
-    q, err := ch.QueueDeclare(
-        "import_queue", // Queue name
-        false,          // Durable
-        false,          // Delete when unused
-        false,          // Exclusive
-        false,          // No-wait
-        nil,            // Arguments
-    )
-    if err != nil {
-        CheckError(err)
-        return false
-    }
-
-    err = ch.Publish(
-        "",           // Exchange
-        q.Name,       // Routing key
-        false,        // Mandatory
-        false,        // Immediate
-        amqp.Publishing{
-            ContentType: "text/plain",
-            Body:        []byte(fmt.Sprintf("Import %s: %s", entityName, message)),
-
-        },
-    )
-    if err != nil {
-        CheckError(err)
-        return false
-    }
-
-    // Print success message
-    fmt.Println("Successfully sent message to RabbitMQ")
-
-    fmt.Printf("Import %s: %s\n", entityName, message)
-    return true
+func (p *publisher) publish(entityName string, message string) error {
+	err := p.ch.Publish(
+		"",        // Exchange
+		queueName, // Routing key
+		false,     // Mandatory
+		false,     // Immediate
+		amqp.Publishing{
+			ContentType: "text/plain",
+			Body:        []byte(fmt.Sprintf("Import %s: %s", entityName, message)),
+		},
+	)
+	if err != nil {
+		return fmt.Errorf("publishing %s %q: %w", entityName, message, err)
+	}
+	p.sent++
+	if p.sent%progressEvery == 0 {
+		fmt.Printf("Sent %d messages\n", p.sent)
+	}
+	return nil
 }
 
 func checkUnmigratedFiles(db *sql.DB, ch *amqp.Channel) {
@@ -105,13 +90,12 @@ func checkUnmigratedFiles(db *sql.DB, ch *amqp.Channel) {
 	CheckError(err)
 	defer rows.Close()
 
-	fmt.Println("Unmigrated Files:")
 	for rows.Next() {
 		var fileName, xmlData string
 		err := rows.Scan(&fileName, &xmlData)
 		CheckError(err)
 
-		fmt.Printf("\nFile Name: %s\n", fileName)
+		fmt.Printf("Migrating %s\n", fileName)
 
 		// Parse the XML data
 		var wineReviews WineReviews
@@ -121,10 +105,15 @@ func checkUnmigratedFiles(db *sql.DB, ch *amqp.Channel) {
 			continue
 		}
 
-		// Process the parsed data and send messages to the broker
-		processWineReviews(wineReviews, ch)
+		// Send one message per entity to the broker
+		p := &publisher{ch: ch}
+		if err := processWineReviews(wineReviews, p); err != nil {
+			// Leave the file unmigrated so it's tried again on the next pass
+			fmt.Printf("Stopped migrating %s after %d messages: %v\n", fileName, p.sent, err)
+			continue
+		}
+		fmt.Printf("Sent %d messages for %s\n", p.sent, fileName)
 
-        // Mark the file as migrated
 		markFileAsMigrated(db, fileName)
 	}
 }
@@ -139,93 +128,53 @@ func markFileAsMigrated(db *sql.DB, fileName string) {
 	}
 }
 
-func processWineReviews(wineReviews WineReviews, ch *amqp.Channel) {
+func processWineReviews(wineReviews WineReviews, p *publisher) error {
+	tasterNames := make(map[int]string, len(wineReviews.Tasters))
+	for _, taster := range wineReviews.Tasters {
+		tasterNames[taster.ID] = taster.Name
+		if err := p.publish("Taster", fmt.Sprintf("%s, %s", taster.Name, taster.Twitter_handle)); err != nil {
+			return err
+		}
+	}
 
-    // Process Tasters
-    for _, taster := range wineReviews.Tasters {
-        tasterMessage := fmt.Sprintf("%s, %s",
-            taster.Name, taster.Twitter_handle)
-
-        // Send a message to the broker for each taster
-        if success := sendMessageToBroker("Taster", tasterMessage, ch); success {
-            fmt.Printf("Successfully sent message for taster: %s\n", taster.Name)
-        } else {
-            fmt.Printf("Failed to send message for taster: %s\n", taster.Name)
-        }
-    }
-
-    for _, winery := range wineReviews.Wineries {
-        // Send a message to the broker for each winery
-        wineryMessage := fmt.Sprintf("%s",
-            winery.Name)
-
-        if success := sendMessageToBroker("Winery", wineryMessage, ch); success {
-            fmt.Printf("Successfully sent message for winery: %s\n", winery.Name)
-        } else {
-            fmt.Printf("Failed to send message for winery: %s\n", winery.Name)
-        }
-    }
+	wineryNames := make(map[int]string, len(wineReviews.Wineries))
+	for _, winery := range wineReviews.Wineries {
+		wineryNames[winery.ID] = winery.Name
+		if err := p.publish("Winery", winery.Name); err != nil {
+			return err
+		}
+	}
 
 	for _, country := range wineReviews.Countries {
-       countryMessage := fmt.Sprintf("%s", country.Name)
-
-		// Send a message to the broker for each country
-		if success := sendMessageToBroker("Country", countryMessage, ch); success {
-			fmt.Printf("Successfully sent message for country: %s\n", country.Name)
-               
-		} else {
-			fmt.Printf("Failed to send message for country: %s\n", country.Name)
+		if err := p.publish("Country", country.Name); err != nil {
+			return err
 		}
 
 		for _, province := range country.Provinces {
-            // Send a message to the broker for each province
-			provinceMessage := fmt.Sprintf("%s, %s ",
-				province.Name, country.Name)
+			if err := p.publish("Province", fmt.Sprintf("%s, %s ", province.Name, country.Name)); err != nil {
+				return err
+			}
 
-            // Send a message to the broker for each province
-            if success := sendMessageToBroker("Province", provinceMessage, ch); success {
-                fmt.Printf("Successfully sent message for province: %s\n", province.Name)
-                
-            } else {
-                fmt.Printf("Failed to send message for province: %s\n", province.Name)
-            }
-
-            for _, wine := range province.Wines {
-                // Send a message to the broker for each province
-                wineMessage := fmt.Sprintf("%s, %d, %s, %s, %s, %s, %s",
-                    wine.Name, wine.Points, wine.Price, wine.Variety, province.Name, getTasterName(wine.TasterRef, wineReviews), getWineryName(wine.WineryRef, wineReviews))
-
-                // Send a message to the broker for each province
-                if success := sendMessageToBroker("Wine", wineMessage, ch); success {
-                    fmt.Printf("Successfully sent message for wine: %s\n", wine.Name)
-                    
-                } else {
-                    fmt.Printf("Failed to send message for wine: %s\n", wine.Name)
-                }
-            }
-        }
-    }
-    
+			for _, wine := range province.Wines {
+				wineMessage := fmt.Sprintf("%s, %d, %s, %s, %s, %s, %s",
+					wine.Name, wine.Points, wine.Price, wine.Variety, province.Name,
+					nameOr(tasterNames, wine.TasterRef, "Unknown Taster"),
+					nameOr(wineryNames, wine.WineryRef, "Unknown Winery"))
+				if err := p.publish("Wine", wineMessage); err != nil {
+					return err
+				}
+			}
+		}
+	}
+	return nil
 }
 
-// Function to get winery name based on winery reference
-func getWineryName(wineryRef int, wineReviews WineReviews) string {
-    for _, winery := range wineReviews.Wineries {
-        if winery.ID == wineryRef {
-            return winery.Name
-        }
-    }
-    return "Unknown Winery"
-}
-
-// Function to get taster name based on taster reference
-func getTasterName(tasterRef int, wineReviews WineReviews) string {
-    for _, taster := range wineReviews.Tasters {
-        if taster.ID == tasterRef {
-            return taster.Name
-        }
-    }
-    return "Unknown Taster"
+// nameOr returns the name with the given id, or fallback if there's none
+func nameOr(names map[int]string, id int, fallback string) string {
+	if name, ok := names[id]; ok {
+		return name
+	}
+	return fallback
 }
 
 func CheckError(err error) {
@@ -234,51 +183,48 @@ func CheckError(err error) {
 	}
 }
 
+func pollingInterval() time.Duration {
+	if seconds, err := strconv.Atoi(os.Getenv("POLLING_FREQ")); err == nil && seconds > 0 {
+		return time.Duration(seconds) * time.Second
+	}
+	return 30 * time.Second
+}
+
 func main() {
-    var isMigrating bool
+	fmt.Println("Connecting to db.... ")
+	connStr := "host=db-xml user=is password=is dbname=is sslmode=disable"
+	db, err := sql.Open("postgres", connStr)
+	CheckError(err)
+	defer db.Close()
 
-    fmt.Println("Connecting to db.... ")
-    connStr := "host=db-xml user=is password=is dbname=is sslmode=disable"
-    db, err := sql.Open("postgres", connStr)
-    CheckError(err)
-    defer db.Close()
+	if err := db.Ping(); err != nil {
+		log.Fatal(err)
+	}
 
-    if err := db.Ping(); err != nil {
-        log.Fatal(err)
-    }
+	fmt.Println("\nSuccessfully connected to the database!")
 
-    fmt.Println("\nSuccessfully connected to the database!")
+	// One AMQP connection and channel for everything the watcher sends
+	conn, err := amqp.Dial("amqp://is:is@rabbitMQ:5672/is")
+	CheckError(err)
+	defer conn.Close()
 
-    // Create a new AMQP connection
-    conn, err := amqp.Dial("amqp://is:is@rabbitMQ:5672/is")
-    CheckError(err)
-    defer conn.Close()
+	ch, err := conn.Channel()
+	CheckError(err)
+	defer ch.Close()
 
-    ch, err := conn.Channel()
-    CheckError(err)
-    defer ch.Close()
+	_, err = ch.QueueDeclare(
+		queueName,
+		false, // Durable
+		false, // Delete when unused
+		false, // Exclusive
+		false, // No-wait
+		nil,   // Arguments
+	)
+	CheckError(err)
 
-    for {
-        // Check if a file is currently being migrated
-        if isMigrating {
-            fmt.Println("Waiting for the current file processing to complete...")
-            time.Sleep(5 * time.Second)
-            continue
-        }
-
-        // Print a message indicating that the program is actively listening
-        fmt.Println("Listening for new files to migrate...")
-
-        // Set the migrating flag to true
-        isMigrating = true
-
-        // Check for new unmigrated files
-        checkUnmigratedFiles(db, ch)
-
-        // Set the migrating flag to false
-        isMigrating = false
-
-        // Sleep for some time before checking again
-        time.Sleep(30 * time.Second)
-    }
+	interval := pollingInterval()
+	for {
+		checkUnmigratedFiles(db, ch)
+		time.Sleep(interval)
+	}
 }
